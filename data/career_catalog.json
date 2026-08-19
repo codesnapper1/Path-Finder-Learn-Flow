@@ -1,0 +1,2010 @@
+[
+  {
+    "id": "catalog-01-software-engineer",
+    "label": "Software Engineer",
+    "family": "Software",
+    "description": "Build reliable software applications and systems.",
+    "outputs": "Build reliable software applications and systems.",
+    "interests": [
+      "software",
+      "systems"
+    ],
+    "work": [
+      "building",
+      "problem_solving"
+    ],
+    "goals": [
+      "portfolio",
+      "technical_depth"
+    ],
+    "source": "offline-catalog",
+    "skills": [
+      {
+        "name": "Programming Fundamentals",
+        "target": "strong",
+        "importance": 1,
+        "hours_low": 2.5,
+        "hours_high": 5.0
+      },
+      {
+        "name": "Git",
+        "target": "strong",
+        "importance": 2,
+        "hours_low": 2.5,
+        "hours_high": 5.0
+      },
+      {
+        "name": "System Design",
+        "target": "strong",
+        "importance": 3,
+        "hours_low": 4.0,
+        "hours_high": 8.0
+      },
+      {
+        "name": "REST APIs",
+        "target": "strong",
+        "importance": 3,
+        "hours_low": 4.0,
+        "hours_high": 8.0
+      }
+    ]
+  },
+  {
+    "id": "catalog-02-frontend-developer",
+    "label": "Frontend Developer",
+    "family": "Software",
+    "description": "Build accessible, performant user interfaces.",
+    "outputs": "Build accessible, performant user interfaces.",
+    "interests": [
+      "web",
+      "design",
+      "products"
+    ],
+    "work": [
+      "building",
+      "visual",
+      "user_experience"
+    ],
+    "goals": [
+      "portfolio",
+      "technical_depth"
+    ],
+    "source": "offline-catalog",
+    "skills": [
+      {
+        "name": "HTML",
+        "target": "strong",
+        "importance": 1,
+        "hours_low": 2.5,
+        "hours_high": 5.0
+      },
+      {
+        "name": "CSS",
+        "target": "strong",
+        "importance": 2,
+        "hours_low": 2.5,
+        "hours_high": 5.0
+      },
+      {
+        "name": "JavaScript",
+        "target": "strong",
+        "importance": 2,
+        "hours_low": 4.0,
+        "hours_high": 8.0
+      },
+      {
+        "name": "React",
+        "target": "strong",
+        "importance": 2,
+        "hours_low": 4.0,
+        "hours_high": 8.0
+      },
+      {
+        "name": "TypeScript",
+        "target": "strong",
+        "importance": 2,
+        "hours_low": 4.0,
+        "hours_high": 8.0
+      },
+      {
+        "name": "Accessibility",
+        "target": "strong",
+        "importance": 3,
+        "hours_low": 4.0,
+        "hours_high": 8.0
+      },
+      {
+        "name": "Frontend Testing",
+        "target": "strong",
+        "importance": 3,
+        "hours_low": 4.0,
+        "hours_high": 8.0
+      }
+    ]
+  },
+  {
+    "id": "catalog-03-backend-developer",
+    "label": "Backend Developer",
+    "family": "Software",
+    "description": "Build APIs, services and data-backed systems.",
+    "outputs": "Build APIs, services and data-backed systems.",
+    "interests": [
+      "software",
+      "apis",
+      "databases"
+    ],
+    "work": [
+      "building",
+      "systems"
+    ],
+    "goals": [
+      "portfolio",
+      "technical_depth"
+    ],
+    "source": "offline-catalog",
+    "skills": [
+      {
+        "name": "Programming Fundamentals",
+        "target": "strong",
+        "importance": 1,
+        "hours_low": 2.5,
+        "hours_high": 5.0
+      },
+      {
+        "name": "Python",
+        "target": "strong",
+        "importance": 2,
+        "hours_low": 2.5,
+        "hours_high": 5.0
+      },
+      {
+        "name": "SQL",
+        "target": "strong",
+        "importance": 2,
+        "hours_low": 4.0,
+        "hours_high": 8.0
+      },
+      {
+        "name": "REST APIs",
+        "target": "strong",
+        "importance": 2,
+        "hours_low": 4.0,
+        "hours_high": 8.0
+      },
+      {
+        "name": "Git",
+        "target": "strong",
+        "importance": 2,
+        "hours_low": 4.0,
+        "hours_high": 8.0
+      },
+      {
+        "name": "Deployment",
+        "target": "strong",
+        "importance": 3,
+        "hours_low": 4.0,
+        "hours_high": 8.0
+      },
+      {
+        "name": "System Design",
+        "target": "strong",
+        "importance": 3,
+        "hours_low": 4.0,
+        "hours_high": 8.0
+      }
+    ]
+  },
+  {
+    "id": "catalog-04-full-stack-developer",
+    "label": "Full-Stack Developer",
+    "family": "Software",
+    "description": "Build complete web products across frontend and backend.",
+    "outputs": "Build complete web products across frontend and backend.",
+    "interests": [
+      "web",
+      "products",
+      "software"
+    ],
+    "work": [
+      "building",
+      "user_experience",
+      "systems"
+    ],
+    "goals": [
+      "portfolio",
+      "technical_depth"
+    ],
+    "source": "offline-catalog",
+    "skills": [
+      {
+        "name": "HTML",
+        "target": "strong",
+        "importance": 1,
+        "hours_low": 2.5,
+        "hours_high": 5.0
+      },
+      {
+        "name": "CSS",
+        "target": "strong",
+        "importance": 2,
+        "hours_low": 2.5,
+        "hours_high": 5.0
+      },
+      {
+        "name": "JavaScript",
+        "target": "strong",
+        "importance": 2,
+        "hours_low": 4.0,
+        "hours_high": 8.0
+      },
+      {
+        "name": "React",
+        "target": "strong",
+        "importance": 2,
+        "hours_low": 4.0,
+        "hours_high": 8.0
+      },
+      {
+        "name": "REST APIs",
+        "target": "strong",
+        "importance": 2,
+        "hours_low": 4.0,
+        "hours_high": 8.0
+      },
+      {
+        "name": "SQL",
+        "target": "strong",
+        "importance": 2,
+        "hours_low": 4.0,
+        "hours_high": 8.0
+      },
+      {
+        "name": "Git",
+        "target": "strong",
+        "importance": 3,
+        "hours_low": 4.0,
+        "hours_high": 8.0
+      },
+      {
+        "name": "Deployment",
+        "target": "strong",
+        "importance": 3,
+        "hours_low": 4.0,
+        "hours_high": 8.0
+      }
+    ]
+  },
+  {
+    "id": "catalog-05-mobile-app-developer",
+    "label": "Mobile App Developer",
+    "family": "Software",
+    "description": "Build mobile applications and connected product experiences.",
+    "outputs": "Build mobile applications and connected product experiences.",
+    "interests": [
+      "mobile",
+      "products",
+      "software"
+    ],
+    "work": [
+      "building",
+      "user_experience"
+    ],
+    "goals": [
+      "portfolio",
+      "technical_depth"
+    ],
+    "source": "offline-catalog",
+    "skills": [
+      {
+        "name": "Programming Fundamentals",
+        "target": "strong",
+        "importance": 1,
+        "hours_low": 2.5,
+        "hours_high": 5.0
+      },
+      {
+        "name": "Git",
+        "target": "strong",
+        "importance": 2,
+        "hours_low": 2.5,
+        "hours_high": 5.0
+      },
+      {
+        "name": "REST APIs",
+        "target": "strong",
+        "importance": 2,
+        "hours_low": 4.0,
+        "hours_high": 8.0
+      },
+      {
+        "name": "System Design",
+        "target": "strong",
+        "importance": 3,
+        "hours_low": 4.0,
+        "hours_high": 8.0
+      },
+      {
+        "name": "Frontend Testing",
+        "target": "strong",
+        "importance": 3,
+        "hours_low": 4.0,
+        "hours_high": 8.0
+      }
+    ]
+  },
+  {
+    "id": "catalog-06-ui-engineer",
+    "label": "UI Engineer",
+    "family": "Software & Design",
+    "description": "Engineer polished, accessible design-system-driven interfaces.",
+    "outputs": "Engineer polished, accessible design-system-driven interfaces.",
+    "interests": [
+      "design",
+      "ux",
+      "web"
+    ],
+    "work": [
+      "visual",
+      "building",
+      "user_experience"
+    ],
+    "goals": [
+      "portfolio",
+      "technical_depth"
+    ],
+    "source": "offline-catalog",
+    "skills": [
+      {
+        "name": "HTML",
+        "target": "strong",
+        "importance": 1,
+        "hours_low": 2.5,
+        "hours_high": 5.0
+      },
+      {
+        "name": "CSS",
+        "target": "strong",
+        "importance": 2,
+        "hours_low": 2.5,
+        "hours_high": 5.0
+      },
+      {
+        "name": "JavaScript",
+        "target": "strong",
+        "importance": 2,
+        "hours_low": 4.0,
+        "hours_high": 8.0
+      },
+      {
+        "name": "React",
+        "target": "strong",
+        "importance": 2,
+        "hours_low": 4.0,
+        "hours_high": 8.0
+      },
+      {
+        "name": "TypeScript",
+        "target": "strong",
+        "importance": 2,
+        "hours_low": 4.0,
+        "hours_high": 8.0
+      },
+      {
+        "name": "Accessibility",
+        "target": "strong",
+        "importance": 2,
+        "hours_low": 4.0,
+        "hours_high": 8.0
+      },
+      {
+        "name": "Web Performance",
+        "target": "strong",
+        "importance": 3,
+        "hours_low": 4.0,
+        "hours_high": 8.0
+      },
+      {
+        "name": "Frontend Testing",
+        "target": "strong",
+        "importance": 3,
+        "hours_low": 4.0,
+        "hours_high": 8.0
+      }
+    ]
+  },
+  {
+    "id": "catalog-07-qa-automation-engineer",
+    "label": "QA Automation Engineer",
+    "family": "Software Quality",
+    "description": "Create automated tests and quality systems for software releases.",
+    "outputs": "Create automated tests and quality systems for software releases.",
+    "interests": [
+      "testing",
+      "quality",
+      "automation"
+    ],
+    "work": [
+      "automation",
+      "investigation",
+      "reliability"
+    ],
+    "goals": [
+      "portfolio",
+      "technical_depth"
+    ],
+    "source": "offline-catalog",
+    "skills": [
+      {
+        "name": "Programming Fundamentals",
+        "target": "strong",
+        "importance": 1,
+        "hours_low": 2.5,
+        "hours_high": 5.0
+      },
+      {
+        "name": "JavaScript",
+        "target": "strong",
+        "importance": 2,
+        "hours_low": 2.5,
+        "hours_high": 5.0
+      },
+      {
+        "name": "TypeScript",
+        "target": "strong",
+        "importance": 2,
+        "hours_low": 4.0,
+        "hours_high": 8.0
+      },
+      {
+        "name": "Frontend Testing",
+        "target": "strong",
+        "importance": 2,
+        "hours_low": 4.0,
+        "hours_high": 8.0
+      },
+      {
+        "name": "REST APIs",
+        "target": "strong",
+        "importance": 3,
+        "hours_low": 4.0,
+        "hours_high": 8.0
+      },
+      {
+        "name": "Git",
+        "target": "strong",
+        "importance": 3,
+        "hours_low": 4.0,
+        "hours_high": 8.0
+      }
+    ]
+  },
+  {
+    "id": "catalog-08-devops-engineer",
+    "label": "DevOps Engineer",
+    "family": "Infrastructure",
+    "description": "Automate delivery and reliable operation of software systems.",
+    "outputs": "Automate delivery and reliable operation of software systems.",
+    "interests": [
+      "automation",
+      "cloud",
+      "systems"
+    ],
+    "work": [
+      "automation",
+      "reliability",
+      "systems"
+    ],
+    "goals": [
+      "portfolio",
+      "technical_depth"
+    ],
+    "source": "offline-catalog",
+    "skills": [
+      {
+        "name": "Programming Fundamentals",
+        "target": "strong",
+        "importance": 1,
+        "hours_low": 2.5,
+        "hours_high": 5.0
+      },
+      {
+        "name": "Python",
+        "target": "strong",
+        "importance": 2,
+        "hours_low": 2.5,
+        "hours_high": 5.0
+      },
+      {
+        "name": "Git",
+        "target": "strong",
+        "importance": 2,
+        "hours_low": 4.0,
+        "hours_high": 8.0
+      },
+      {
+        "name": "REST APIs",
+        "target": "strong",
+        "importance": 2,
+        "hours_low": 4.0,
+        "hours_high": 8.0
+      },
+      {
+        "name": "Deployment",
+        "target": "strong",
+        "importance": 3,
+        "hours_low": 4.0,
+        "hours_high": 8.0
+      },
+      {
+        "name": "System Design",
+        "target": "strong",
+        "importance": 3,
+        "hours_low": 4.0,
+        "hours_high": 8.0
+      }
+    ]
+  },
+  {
+    "id": "catalog-09-cloud-engineer",
+    "label": "Cloud Engineer",
+    "family": "Infrastructure",
+    "description": "Design and operate cloud-based services and deployment platforms.",
+    "outputs": "Design and operate cloud-based services and deployment platforms.",
+    "interests": [
+      "cloud",
+      "infrastructure",
+      "systems"
+    ],
+    "work": [
+      "systems",
+      "reliability",
+      "building"
+    ],
+    "goals": [
+      "portfolio",
+      "technical_depth"
+    ],
+    "source": "offline-catalog",
+    "skills": [
+      {
+        "name": "Programming Fundamentals",
+        "target": "strong",
+        "importance": 1,
+        "hours_low": 2.5,
+        "hours_high": 5.0
+      },
+      {
+        "name": "Git",
+        "target": "strong",
+        "importance": 2,
+        "hours_low": 2.5,
+        "hours_high": 5.0
+      },
+      {
+        "name": "REST APIs",
+        "target": "strong",
+        "importance": 2,
+        "hours_low": 4.0,
+        "hours_high": 8.0
+      },
+      {
+        "name": "Deployment",
+        "target": "strong",
+        "importance": 3,
+        "hours_low": 4.0,
+        "hours_high": 8.0
+      },
+      {
+        "name": "System Design",
+        "target": "strong",
+        "importance": 3,
+        "hours_low": 4.0,
+        "hours_high": 8.0
+      }
+    ]
+  },
+  {
+    "id": "catalog-10-site-reliability-engineer",
+    "label": "Site Reliability Engineer",
+    "family": "Infrastructure",
+    "description": "Improve reliability, observability and scalability of production systems.",
+    "outputs": "Improve reliability, observability and scalability of production systems.",
+    "interests": [
+      "reliability",
+      "systems",
+      "automation"
+    ],
+    "work": [
+      "reliability",
+      "investigation",
+      "systems"
+    ],
+    "goals": [
+      "portfolio",
+      "technical_depth"
+    ],
+    "source": "offline-catalog",
+    "skills": [
+      {
+        "name": "Programming Fundamentals",
+        "target": "strong",
+        "importance": 1,
+        "hours_low": 2.5,
+        "hours_high": 5.0
+      },
+      {
+        "name": "Python",
+        "target": "strong",
+        "importance": 2,
+        "hours_low": 2.5,
+        "hours_high": 5.0
+      },
+      {
+        "name": "Git",
+        "target": "strong",
+        "importance": 2,
+        "hours_low": 4.0,
+        "hours_high": 8.0
+      },
+      {
+        "name": "Deployment",
+        "target": "strong",
+        "importance": 2,
+        "hours_low": 4.0,
+        "hours_high": 8.0
+      },
+      {
+        "name": "REST APIs",
+        "target": "strong",
+        "importance": 3,
+        "hours_low": 4.0,
+        "hours_high": 8.0
+      },
+      {
+        "name": "System Design",
+        "target": "strong",
+        "importance": 3,
+        "hours_low": 4.0,
+        "hours_high": 8.0
+      }
+    ]
+  },
+  {
+    "id": "catalog-11-data-analyst",
+    "label": "Data Analyst",
+    "family": "Data",
+    "description": "Analyze, visualize and communicate data for decisions.",
+    "outputs": "Analyze, visualize and communicate data for decisions.",
+    "interests": [
+      "data",
+      "analytics",
+      "business"
+    ],
+    "work": [
+      "analysis",
+      "investigation",
+      "communication"
+    ],
+    "goals": [
+      "business_impact",
+      "fast_transition"
+    ],
+    "source": "offline-catalog",
+    "skills": [
+      {
+        "name": "Python",
+        "target": "strong",
+        "importance": 1,
+        "hours_low": 2.5,
+        "hours_high": 5.0
+      },
+      {
+        "name": "Pandas",
+        "target": "strong",
+        "importance": 2,
+        "hours_low": 2.5,
+        "hours_high": 5.0
+      },
+      {
+        "name": "SQL",
+        "target": "strong",
+        "importance": 2,
+        "hours_low": 4.0,
+        "hours_high": 8.0
+      },
+      {
+        "name": "Probability",
+        "target": "strong",
+        "importance": 2,
+        "hours_low": 4.0,
+        "hours_high": 8.0
+      },
+      {
+        "name": "Statistics",
+        "target": "strong",
+        "importance": 3,
+        "hours_low": 4.0,
+        "hours_high": 8.0
+      },
+      {
+        "name": "Data Visualization",
+        "target": "strong",
+        "importance": 3,
+        "hours_low": 4.0,
+        "hours_high": 8.0
+      }
+    ]
+  },
+  {
+    "id": "catalog-12-bi-analyst",
+    "label": "BI Analyst",
+    "family": "Data",
+    "description": "Build dashboards, metrics and business reporting systems.",
+    "outputs": "Build dashboards, metrics and business reporting systems.",
+    "interests": [
+      "business",
+      "dashboards",
+      "analytics"
+    ],
+    "work": [
+      "analysis",
+      "visual",
+      "communication"
+    ],
+    "goals": [
+      "business_impact",
+      "fast_transition"
+    ],
+    "source": "offline-catalog",
+    "skills": [
+      {
+        "name": "SQL",
+        "target": "strong",
+        "importance": 1,
+        "hours_low": 2.5,
+        "hours_high": 5.0
+      },
+      {
+        "name": "Pandas",
+        "target": "strong",
+        "importance": 2,
+        "hours_low": 2.5,
+        "hours_high": 5.0
+      },
+      {
+        "name": "Statistics",
+        "target": "strong",
+        "importance": 3,
+        "hours_low": 4.0,
+        "hours_high": 8.0
+      },
+      {
+        "name": "Data Visualization",
+        "target": "strong",
+        "importance": 3,
+        "hours_low": 4.0,
+        "hours_high": 8.0
+      }
+    ]
+  },
+  {
+    "id": "catalog-13-product-analyst",
+    "label": "Product Analyst",
+    "family": "Product & Data",
+    "description": "Use product data and experiments to improve digital products.",
+    "outputs": "Use product data and experiments to improve digital products.",
+    "interests": [
+      "products",
+      "analytics",
+      "users"
+    ],
+    "work": [
+      "analysis",
+      "communication",
+      "investigation"
+    ],
+    "goals": [
+      "business_impact",
+      "fast_transition"
+    ],
+    "source": "offline-catalog",
+    "skills": [
+      {
+        "name": "SQL",
+        "target": "strong",
+        "importance": 1,
+        "hours_low": 2.5,
+        "hours_high": 5.0
+      },
+      {
+        "name": "Pandas",
+        "target": "strong",
+        "importance": 2,
+        "hours_low": 2.5,
+        "hours_high": 5.0
+      },
+      {
+        "name": "Probability",
+        "target": "strong",
+        "importance": 2,
+        "hours_low": 4.0,
+        "hours_high": 8.0
+      },
+      {
+        "name": "Statistics",
+        "target": "strong",
+        "importance": 3,
+        "hours_low": 4.0,
+        "hours_high": 8.0
+      },
+      {
+        "name": "Data Visualization",
+        "target": "strong",
+        "importance": 3,
+        "hours_low": 4.0,
+        "hours_high": 8.0
+      }
+    ]
+  },
+  {
+    "id": "catalog-14-data-scientist",
+    "label": "Data Scientist",
+    "family": "AI & Data",
+    "description": "Use statistics and machine learning to solve complex data problems.",
+    "outputs": "Use statistics and machine learning to solve complex data problems.",
+    "interests": [
+      "data",
+      "research",
+      "models"
+    ],
+    "work": [
+      "analysis",
+      "experimentation",
+      "investigation"
+    ],
+    "goals": [
+      "portfolio",
+      "technical_depth"
+    ],
+    "source": "offline-catalog",
+    "skills": [
+      {
+        "name": "Python",
+        "target": "strong",
+        "importance": 1,
+        "hours_low": 2.5,
+        "hours_high": 5.0
+      },
+      {
+        "name": "Pandas",
+        "target": "strong",
+        "importance": 2,
+        "hours_low": 2.5,
+        "hours_high": 5.0
+      },
+      {
+        "name": "SQL",
+        "target": "strong",
+        "importance": 2,
+        "hours_low": 4.0,
+        "hours_high": 8.0
+      },
+      {
+        "name": "Probability",
+        "target": "strong",
+        "importance": 2,
+        "hours_low": 4.0,
+        "hours_high": 8.0
+      },
+      {
+        "name": "Statistics",
+        "target": "strong",
+        "importance": 2,
+        "hours_low": 4.0,
+        "hours_high": 8.0
+      },
+      {
+        "name": "Linear Algebra",
+        "target": "strong",
+        "importance": 2,
+        "hours_low": 4.0,
+        "hours_high": 8.0
+      },
+      {
+        "name": "Machine Learning",
+        "target": "strong",
+        "importance": 2,
+        "hours_low": 4.0,
+        "hours_high": 8.0
+      },
+      {
+        "name": "Model Evaluation",
+        "target": "strong",
+        "importance": 3,
+        "hours_low": 4.0,
+        "hours_high": 8.0
+      },
+      {
+        "name": "Feature Engineering",
+        "target": "strong",
+        "importance": 3,
+        "hours_low": 4.0,
+        "hours_high": 8.0
+      }
+    ]
+  },
+  {
+    "id": "catalog-15-machine-learning-engineer",
+    "label": "Machine Learning Engineer",
+    "family": "AI & Data",
+    "description": "Build, evaluate and deploy machine-learning systems.",
+    "outputs": "Build, evaluate and deploy machine-learning systems.",
+    "interests": [
+      "ai",
+      "models",
+      "automation"
+    ],
+    "work": [
+      "building",
+      "experimentation",
+      "systems"
+    ],
+    "goals": [
+      "portfolio",
+      "technical_depth"
+    ],
+    "source": "offline-catalog",
+    "skills": [
+      {
+        "name": "Python",
+        "target": "strong",
+        "importance": 1,
+        "hours_low": 2.5,
+        "hours_high": 5.0
+      },
+      {
+        "name": "NumPy",
+        "target": "strong",
+        "importance": 2,
+        "hours_low": 2.5,
+        "hours_high": 5.0
+      },
+      {
+        "name": "Pandas",
+        "target": "strong",
+        "importance": 2,
+        "hours_low": 4.0,
+        "hours_high": 8.0
+      },
+      {
+        "name": "Probability",
+        "target": "strong",
+        "importance": 2,
+        "hours_low": 4.0,
+        "hours_high": 8.0
+      },
+      {
+        "name": "Statistics",
+        "target": "strong",
+        "importance": 2,
+        "hours_low": 4.0,
+        "hours_high": 8.0
+      },
+      {
+        "name": "Linear Algebra",
+        "target": "strong",
+        "importance": 2,
+        "hours_low": 4.0,
+        "hours_high": 8.0
+      },
+      {
+        "name": "Machine Learning",
+        "target": "strong",
+        "importance": 2,
+        "hours_low": 4.0,
+        "hours_high": 8.0
+      },
+      {
+        "name": "Model Evaluation",
+        "target": "strong",
+        "importance": 2,
+        "hours_low": 4.0,
+        "hours_high": 8.0
+      },
+      {
+        "name": "Feature Engineering",
+        "target": "strong",
+        "importance": 2,
+        "hours_low": 4.0,
+        "hours_high": 8.0
+      },
+      {
+        "name": "Git",
+        "target": "strong",
+        "importance": 2,
+        "hours_low": 4.0,
+        "hours_high": 8.0
+      },
+      {
+        "name": "REST APIs",
+        "target": "strong",
+        "importance": 3,
+        "hours_low": 4.0,
+        "hours_high": 8.0
+      },
+      {
+        "name": "Deployment",
+        "target": "strong",
+        "importance": 3,
+        "hours_low": 4.0,
+        "hours_high": 8.0
+      }
+    ]
+  },
+  {
+    "id": "catalog-16-ai-engineer",
+    "label": "AI Engineer",
+    "family": "AI & Data",
+    "description": "Build AI-powered applications, services and workflows.",
+    "outputs": "Build AI-powered applications, services and workflows.",
+    "interests": [
+      "ai",
+      "products",
+      "automation"
+    ],
+    "work": [
+      "building",
+      "systems",
+      "experimentation"
+    ],
+    "goals": [
+      "portfolio",
+      "technical_depth"
+    ],
+    "source": "offline-catalog",
+    "skills": [
+      {
+        "name": "Python",
+        "target": "strong",
+        "importance": 1,
+        "hours_low": 2.5,
+        "hours_high": 5.0
+      },
+      {
+        "name": "Machine Learning",
+        "target": "strong",
+        "importance": 2,
+        "hours_low": 2.5,
+        "hours_high": 5.0
+      },
+      {
+        "name": "Model Evaluation",
+        "target": "strong",
+        "importance": 2,
+        "hours_low": 4.0,
+        "hours_high": 8.0
+      },
+      {
+        "name": "REST APIs",
+        "target": "strong",
+        "importance": 2,
+        "hours_low": 4.0,
+        "hours_high": 8.0
+      },
+      {
+        "name": "Deployment",
+        "target": "strong",
+        "importance": 2,
+        "hours_low": 4.0,
+        "hours_high": 8.0
+      },
+      {
+        "name": "System Design",
+        "target": "strong",
+        "importance": 3,
+        "hours_low": 4.0,
+        "hours_high": 8.0
+      },
+      {
+        "name": "Git",
+        "target": "strong",
+        "importance": 3,
+        "hours_low": 4.0,
+        "hours_high": 8.0
+      }
+    ]
+  },
+  {
+    "id": "catalog-17-mlops-engineer",
+    "label": "MLOps Engineer",
+    "family": "AI & Infrastructure",
+    "description": "Operationalize model training, delivery and monitoring.",
+    "outputs": "Operationalize model training, delivery and monitoring.",
+    "interests": [
+      "ai",
+      "automation",
+      "infrastructure"
+    ],
+    "work": [
+      "systems",
+      "automation",
+      "reliability"
+    ],
+    "goals": [
+      "portfolio",
+      "technical_depth"
+    ],
+    "source": "offline-catalog",
+    "skills": [
+      {
+        "name": "Python",
+        "target": "strong",
+        "importance": 1,
+        "hours_low": 2.5,
+        "hours_high": 5.0
+      },
+      {
+        "name": "Machine Learning",
+        "target": "strong",
+        "importance": 2,
+        "hours_low": 2.5,
+        "hours_high": 5.0
+      },
+      {
+        "name": "Model Evaluation",
+        "target": "strong",
+        "importance": 2,
+        "hours_low": 4.0,
+        "hours_high": 8.0
+      },
+      {
+        "name": "Git",
+        "target": "strong",
+        "importance": 2,
+        "hours_low": 4.0,
+        "hours_high": 8.0
+      },
+      {
+        "name": "REST APIs",
+        "target": "strong",
+        "importance": 2,
+        "hours_low": 4.0,
+        "hours_high": 8.0
+      },
+      {
+        "name": "Deployment",
+        "target": "strong",
+        "importance": 3,
+        "hours_low": 4.0,
+        "hours_high": 8.0
+      },
+      {
+        "name": "System Design",
+        "target": "strong",
+        "importance": 3,
+        "hours_low": 4.0,
+        "hours_high": 8.0
+      }
+    ]
+  },
+  {
+    "id": "catalog-18-data-engineer",
+    "label": "Data Engineer",
+    "family": "Data",
+    "description": "Build reliable data pipelines, services and data infrastructure.",
+    "outputs": "Build reliable data pipelines, services and data infrastructure.",
+    "interests": [
+      "data",
+      "systems",
+      "automation"
+    ],
+    "work": [
+      "systems",
+      "building",
+      "reliability"
+    ],
+    "goals": [
+      "business_impact",
+      "fast_transition"
+    ],
+    "source": "offline-catalog",
+    "skills": [
+      {
+        "name": "Python",
+        "target": "strong",
+        "importance": 1,
+        "hours_low": 2.5,
+        "hours_high": 5.0
+      },
+      {
+        "name": "SQL",
+        "target": "strong",
+        "importance": 2,
+        "hours_low": 2.5,
+        "hours_high": 5.0
+      },
+      {
+        "name": "Pandas",
+        "target": "strong",
+        "importance": 2,
+        "hours_low": 4.0,
+        "hours_high": 8.0
+      },
+      {
+        "name": "REST APIs",
+        "target": "strong",
+        "importance": 2,
+        "hours_low": 4.0,
+        "hours_high": 8.0
+      },
+      {
+        "name": "Git",
+        "target": "strong",
+        "importance": 2,
+        "hours_low": 4.0,
+        "hours_high": 8.0
+      },
+      {
+        "name": "Deployment",
+        "target": "strong",
+        "importance": 3,
+        "hours_low": 4.0,
+        "hours_high": 8.0
+      },
+      {
+        "name": "System Design",
+        "target": "strong",
+        "importance": 3,
+        "hours_low": 4.0,
+        "hours_high": 8.0
+      }
+    ]
+  },
+  {
+    "id": "catalog-19-analytics-engineer",
+    "label": "Analytics Engineer",
+    "family": "Data",
+    "description": "Transform warehouse data into trusted analytics models and metrics.",
+    "outputs": "Transform warehouse data into trusted analytics models and metrics.",
+    "interests": [
+      "data",
+      "analytics",
+      "business"
+    ],
+    "work": [
+      "analysis",
+      "building",
+      "communication"
+    ],
+    "goals": [
+      "business_impact",
+      "fast_transition"
+    ],
+    "source": "offline-catalog",
+    "skills": [
+      {
+        "name": "SQL",
+        "target": "strong",
+        "importance": 1,
+        "hours_low": 2.5,
+        "hours_high": 5.0
+      },
+      {
+        "name": "Python",
+        "target": "strong",
+        "importance": 2,
+        "hours_low": 2.5,
+        "hours_high": 5.0
+      },
+      {
+        "name": "Pandas",
+        "target": "strong",
+        "importance": 2,
+        "hours_low": 4.0,
+        "hours_high": 8.0
+      },
+      {
+        "name": "Git",
+        "target": "strong",
+        "importance": 3,
+        "hours_low": 4.0,
+        "hours_high": 8.0
+      },
+      {
+        "name": "Data Visualization",
+        "target": "strong",
+        "importance": 3,
+        "hours_low": 4.0,
+        "hours_high": 8.0
+      }
+    ]
+  },
+  {
+    "id": "catalog-20-database-developer",
+    "label": "Database Developer",
+    "family": "Data & Software",
+    "description": "Design and build data-intensive application layers.",
+    "outputs": "Design and build data-intensive application layers.",
+    "interests": [
+      "databases",
+      "software",
+      "data"
+    ],
+    "work": [
+      "building",
+      "systems"
+    ],
+    "goals": [
+      "portfolio",
+      "technical_depth"
+    ],
+    "source": "offline-catalog",
+    "skills": [
+      {
+        "name": "SQL",
+        "target": "strong",
+        "importance": 1,
+        "hours_low": 2.5,
+        "hours_high": 5.0
+      },
+      {
+        "name": "Programming Fundamentals",
+        "target": "strong",
+        "importance": 2,
+        "hours_low": 2.5,
+        "hours_high": 5.0
+      },
+      {
+        "name": "Python",
+        "target": "strong",
+        "importance": 2,
+        "hours_low": 4.0,
+        "hours_high": 8.0
+      },
+      {
+        "name": "REST APIs",
+        "target": "strong",
+        "importance": 3,
+        "hours_low": 4.0,
+        "hours_high": 8.0
+      },
+      {
+        "name": "System Design",
+        "target": "strong",
+        "importance": 3,
+        "hours_low": 4.0,
+        "hours_high": 8.0
+      }
+    ]
+  },
+  {
+    "id": "catalog-21-cybersecurity-analyst",
+    "label": "Cybersecurity Analyst",
+    "family": "Security",
+    "description": "Investigate security risks and strengthen defensive controls.",
+    "outputs": "Investigate security risks and strengthen defensive controls.",
+    "interests": [
+      "security",
+      "systems",
+      "investigation"
+    ],
+    "work": [
+      "investigation",
+      "reliability",
+      "analysis"
+    ],
+    "goals": [
+      "portfolio",
+      "technical_depth"
+    ],
+    "source": "offline-catalog",
+    "skills": [
+      {
+        "name": "Programming Fundamentals",
+        "target": "strong",
+        "importance": 1,
+        "hours_low": 2.5,
+        "hours_high": 5.0
+      },
+      {
+        "name": "Python",
+        "target": "strong",
+        "importance": 2,
+        "hours_low": 2.5,
+        "hours_high": 5.0
+      },
+      {
+        "name": "Git",
+        "target": "strong",
+        "importance": 2,
+        "hours_low": 4.0,
+        "hours_high": 8.0
+      },
+      {
+        "name": "REST APIs",
+        "target": "strong",
+        "importance": 3,
+        "hours_low": 4.0,
+        "hours_high": 8.0
+      },
+      {
+        "name": "System Design",
+        "target": "strong",
+        "importance": 3,
+        "hours_low": 4.0,
+        "hours_high": 8.0
+      }
+    ]
+  },
+  {
+    "id": "catalog-22-application-security-engineer",
+    "label": "Application Security Engineer",
+    "family": "Security",
+    "description": "Build secure software practices and application defenses.",
+    "outputs": "Build secure software practices and application defenses.",
+    "interests": [
+      "security",
+      "software",
+      "quality"
+    ],
+    "work": [
+      "investigation",
+      "building",
+      "reliability"
+    ],
+    "goals": [
+      "portfolio",
+      "technical_depth"
+    ],
+    "source": "offline-catalog",
+    "skills": [
+      {
+        "name": "Programming Fundamentals",
+        "target": "strong",
+        "importance": 1,
+        "hours_low": 2.5,
+        "hours_high": 5.0
+      },
+      {
+        "name": "Git",
+        "target": "strong",
+        "importance": 2,
+        "hours_low": 2.5,
+        "hours_high": 5.0
+      },
+      {
+        "name": "REST APIs",
+        "target": "strong",
+        "importance": 2,
+        "hours_low": 4.0,
+        "hours_high": 8.0
+      },
+      {
+        "name": "System Design",
+        "target": "strong",
+        "importance": 3,
+        "hours_low": 4.0,
+        "hours_high": 8.0
+      },
+      {
+        "name": "Frontend Testing",
+        "target": "strong",
+        "importance": 3,
+        "hours_low": 4.0,
+        "hours_high": 8.0
+      }
+    ]
+  },
+  {
+    "id": "catalog-23-product-engineer",
+    "label": "Product Engineer",
+    "family": "Product & Software",
+    "description": "Build end-to-end product features with strong user and technical judgment.",
+    "outputs": "Build end-to-end product features with strong user and technical judgment.",
+    "interests": [
+      "products",
+      "software",
+      "users"
+    ],
+    "work": [
+      "building",
+      "user_experience",
+      "systems"
+    ],
+    "goals": [
+      "portfolio",
+      "technical_depth"
+    ],
+    "source": "offline-catalog",
+    "skills": [
+      {
+        "name": "Programming Fundamentals",
+        "target": "strong",
+        "importance": 1,
+        "hours_low": 2.5,
+        "hours_high": 5.0
+      },
+      {
+        "name": "Git",
+        "target": "strong",
+        "importance": 2,
+        "hours_low": 2.5,
+        "hours_high": 5.0
+      },
+      {
+        "name": "JavaScript",
+        "target": "strong",
+        "importance": 2,
+        "hours_low": 4.0,
+        "hours_high": 8.0
+      },
+      {
+        "name": "React",
+        "target": "strong",
+        "importance": 2,
+        "hours_low": 4.0,
+        "hours_high": 8.0
+      },
+      {
+        "name": "REST APIs",
+        "target": "strong",
+        "importance": 2,
+        "hours_low": 4.0,
+        "hours_high": 8.0
+      },
+      {
+        "name": "SQL",
+        "target": "strong",
+        "importance": 3,
+        "hours_low": 4.0,
+        "hours_high": 8.0
+      },
+      {
+        "name": "System Design",
+        "target": "strong",
+        "importance": 3,
+        "hours_low": 4.0,
+        "hours_high": 8.0
+      }
+    ]
+  },
+  {
+    "id": "catalog-24-technical-product-analyst",
+    "label": "Technical Product Analyst",
+    "family": "Product & Data",
+    "description": "Connect product decisions with technical and analytical evidence.",
+    "outputs": "Connect product decisions with technical and analytical evidence.",
+    "interests": [
+      "products",
+      "analytics",
+      "business"
+    ],
+    "work": [
+      "analysis",
+      "communication",
+      "investigation"
+    ],
+    "goals": [
+      "business_impact",
+      "fast_transition"
+    ],
+    "source": "offline-catalog",
+    "skills": [
+      {
+        "name": "SQL",
+        "target": "strong",
+        "importance": 1,
+        "hours_low": 2.5,
+        "hours_high": 5.0
+      },
+      {
+        "name": "Data Visualization",
+        "target": "strong",
+        "importance": 2,
+        "hours_low": 2.5,
+        "hours_high": 5.0
+      },
+      {
+        "name": "Statistics",
+        "target": "strong",
+        "importance": 3,
+        "hours_low": 4.0,
+        "hours_high": 8.0
+      },
+      {
+        "name": "REST APIs",
+        "target": "strong",
+        "importance": 3,
+        "hours_low": 4.0,
+        "hours_high": 8.0
+      }
+    ]
+  },
+  {
+    "id": "catalog-25-web-performance-engineer",
+    "label": "Web Performance Engineer",
+    "family": "Software",
+    "description": "Optimize frontend loading, rendering and runtime performance.",
+    "outputs": "Optimize frontend loading, rendering and runtime performance.",
+    "interests": [
+      "web",
+      "performance",
+      "ux"
+    ],
+    "work": [
+      "investigation",
+      "building",
+      "user_experience"
+    ],
+    "goals": [
+      "portfolio",
+      "technical_depth"
+    ],
+    "source": "offline-catalog",
+    "skills": [
+      {
+        "name": "HTML",
+        "target": "strong",
+        "importance": 1,
+        "hours_low": 2.5,
+        "hours_high": 5.0
+      },
+      {
+        "name": "CSS",
+        "target": "strong",
+        "importance": 2,
+        "hours_low": 2.5,
+        "hours_high": 5.0
+      },
+      {
+        "name": "JavaScript",
+        "target": "strong",
+        "importance": 2,
+        "hours_low": 4.0,
+        "hours_high": 8.0
+      },
+      {
+        "name": "React",
+        "target": "strong",
+        "importance": 2,
+        "hours_low": 4.0,
+        "hours_high": 8.0
+      },
+      {
+        "name": "Web Performance",
+        "target": "strong",
+        "importance": 3,
+        "hours_low": 4.0,
+        "hours_high": 8.0
+      },
+      {
+        "name": "Frontend Testing",
+        "target": "strong",
+        "importance": 3,
+        "hours_low": 4.0,
+        "hours_high": 8.0
+      }
+    ]
+  },
+  {
+    "id": "catalog-26-accessibility-engineer",
+    "label": "Accessibility Engineer",
+    "family": "Software & Design",
+    "description": "Build inclusive web experiences and accessibility systems.",
+    "outputs": "Build inclusive web experiences and accessibility systems.",
+    "interests": [
+      "accessibility",
+      "design",
+      "web"
+    ],
+    "work": [
+      "building",
+      "user_experience",
+      "investigation"
+    ],
+    "goals": [
+      "portfolio",
+      "technical_depth"
+    ],
+    "source": "offline-catalog",
+    "skills": [
+      {
+        "name": "HTML",
+        "target": "strong",
+        "importance": 1,
+        "hours_low": 2.5,
+        "hours_high": 5.0
+      },
+      {
+        "name": "CSS",
+        "target": "strong",
+        "importance": 2,
+        "hours_low": 2.5,
+        "hours_high": 5.0
+      },
+      {
+        "name": "JavaScript",
+        "target": "strong",
+        "importance": 2,
+        "hours_low": 4.0,
+        "hours_high": 8.0
+      },
+      {
+        "name": "React",
+        "target": "strong",
+        "importance": 2,
+        "hours_low": 4.0,
+        "hours_high": 8.0
+      },
+      {
+        "name": "Accessibility",
+        "target": "strong",
+        "importance": 3,
+        "hours_low": 4.0,
+        "hours_high": 8.0
+      },
+      {
+        "name": "Frontend Testing",
+        "target": "strong",
+        "importance": 3,
+        "hours_low": 4.0,
+        "hours_high": 8.0
+      }
+    ]
+  },
+  {
+    "id": "catalog-27-api-engineer",
+    "label": "API Engineer",
+    "family": "Software",
+    "description": "Design and build reliable developer-facing APIs and services.",
+    "outputs": "Design and build reliable developer-facing APIs and services.",
+    "interests": [
+      "apis",
+      "software",
+      "systems"
+    ],
+    "work": [
+      "building",
+      "systems"
+    ],
+    "goals": [
+      "portfolio",
+      "technical_depth"
+    ],
+    "source": "offline-catalog",
+    "skills": [
+      {
+        "name": "Programming Fundamentals",
+        "target": "strong",
+        "importance": 1,
+        "hours_low": 2.5,
+        "hours_high": 5.0
+      },
+      {
+        "name": "Python",
+        "target": "strong",
+        "importance": 2,
+        "hours_low": 2.5,
+        "hours_high": 5.0
+      },
+      {
+        "name": "REST APIs",
+        "target": "strong",
+        "importance": 2,
+        "hours_low": 4.0,
+        "hours_high": 8.0
+      },
+      {
+        "name": "SQL",
+        "target": "strong",
+        "importance": 2,
+        "hours_low": 4.0,
+        "hours_high": 8.0
+      },
+      {
+        "name": "Git",
+        "target": "strong",
+        "importance": 2,
+        "hours_low": 4.0,
+        "hours_high": 8.0
+      },
+      {
+        "name": "System Design",
+        "target": "strong",
+        "importance": 3,
+        "hours_low": 4.0,
+        "hours_high": 8.0
+      },
+      {
+        "name": "Deployment",
+        "target": "strong",
+        "importance": 3,
+        "hours_low": 4.0,
+        "hours_high": 8.0
+      }
+    ]
+  },
+  {
+    "id": "catalog-28-platform-engineer",
+    "label": "Platform Engineer",
+    "family": "Infrastructure",
+    "description": "Build internal platforms that improve developer productivity and reliability.",
+    "outputs": "Build internal platforms that improve developer productivity and reliability.",
+    "interests": [
+      "platforms",
+      "automation",
+      "systems"
+    ],
+    "work": [
+      "building",
+      "automation",
+      "reliability"
+    ],
+    "goals": [
+      "portfolio",
+      "technical_depth"
+    ],
+    "source": "offline-catalog",
+    "skills": [
+      {
+        "name": "Programming Fundamentals",
+        "target": "strong",
+        "importance": 1,
+        "hours_low": 2.5,
+        "hours_high": 5.0
+      },
+      {
+        "name": "Python",
+        "target": "strong",
+        "importance": 2,
+        "hours_low": 2.5,
+        "hours_high": 5.0
+      },
+      {
+        "name": "Git",
+        "target": "strong",
+        "importance": 2,
+        "hours_low": 4.0,
+        "hours_high": 8.0
+      },
+      {
+        "name": "REST APIs",
+        "target": "strong",
+        "importance": 2,
+        "hours_low": 4.0,
+        "hours_high": 8.0
+      },
+      {
+        "name": "Deployment",
+        "target": "strong",
+        "importance": 3,
+        "hours_low": 4.0,
+        "hours_high": 8.0
+      },
+      {
+        "name": "System Design",
+        "target": "strong",
+        "importance": 3,
+        "hours_low": 4.0,
+        "hours_high": 8.0
+      }
+    ]
+  },
+  {
+    "id": "catalog-29-automation-engineer",
+    "label": "Automation Engineer",
+    "family": "Software & Infrastructure",
+    "description": "Automate workflows, tests and operational processes.",
+    "outputs": "Automate workflows, tests and operational processes.",
+    "interests": [
+      "automation",
+      "software",
+      "systems"
+    ],
+    "work": [
+      "automation",
+      "building"
+    ],
+    "goals": [
+      "portfolio",
+      "technical_depth"
+    ],
+    "source": "offline-catalog",
+    "skills": [
+      {
+        "name": "Programming Fundamentals",
+        "target": "strong",
+        "importance": 1,
+        "hours_low": 2.5,
+        "hours_high": 5.0
+      },
+      {
+        "name": "Python",
+        "target": "strong",
+        "importance": 2,
+        "hours_low": 2.5,
+        "hours_high": 5.0
+      },
+      {
+        "name": "Git",
+        "target": "strong",
+        "importance": 2,
+        "hours_low": 4.0,
+        "hours_high": 8.0
+      },
+      {
+        "name": "REST APIs",
+        "target": "strong",
+        "importance": 3,
+        "hours_low": 4.0,
+        "hours_high": 8.0
+      },
+      {
+        "name": "Deployment",
+        "target": "strong",
+        "importance": 3,
+        "hours_low": 4.0,
+        "hours_high": 8.0
+      }
+    ]
+  },
+  {
+    "id": "catalog-30-solutions-engineer",
+    "label": "Solutions Engineer",
+    "family": "Technical Customer",
+    "description": "Design technical solutions, demos and integrations for users and teams.",
+    "outputs": "Design technical solutions, demos and integrations for users and teams.",
+    "interests": [
+      "products",
+      "customers",
+      "systems"
+    ],
+    "work": [
+      "communication",
+      "building",
+      "problem_solving"
+    ],
+    "goals": [
+      "portfolio",
+      "technical_depth"
+    ],
+    "source": "offline-catalog",
+    "skills": [
+      {
+        "name": "Programming Fundamentals",
+        "target": "strong",
+        "importance": 1,
+        "hours_low": 2.5,
+        "hours_high": 5.0
+      },
+      {
+        "name": "REST APIs",
+        "target": "strong",
+        "importance": 2,
+        "hours_low": 2.5,
+        "hours_high": 5.0
+      },
+      {
+        "name": "SQL",
+        "target": "strong",
+        "importance": 2,
+        "hours_low": 4.0,
+        "hours_high": 8.0
+      },
+      {
+        "name": "Git",
+        "target": "strong",
+        "importance": 3,
+        "hours_low": 4.0,
+        "hours_high": 8.0
+      },
+      {
+        "name": "System Design",
+        "target": "strong",
+        "importance": 3,
+        "hours_low": 4.0,
+        "hours_high": 8.0
+      }
+    ]
+  }
+]

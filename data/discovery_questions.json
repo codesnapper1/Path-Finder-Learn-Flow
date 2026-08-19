@@ -1,0 +1,224 @@
+[
+  {
+    "id": "activity",
+    "prompt": "Which kind of problem sounds most satisfying?",
+    "options": [
+      {
+        "id": "patterns",
+        "label": "Find patterns and explain what the data means",
+        "signals": {
+          "interests": [
+            "data",
+            "analytics"
+          ],
+          "work": [
+            "analysis",
+            "investigation"
+          ]
+        }
+      },
+      {
+        "id": "interface",
+        "label": "Build something people can see and interact with",
+        "signals": {
+          "interests": [
+            "web",
+            "design",
+            "products"
+          ],
+          "work": [
+            "building",
+            "visual",
+            "user_experience"
+          ]
+        }
+      },
+      {
+        "id": "systems",
+        "label": "Design services, APIs or technical systems",
+        "signals": {
+          "interests": [
+            "software",
+            "systems",
+            "apis"
+          ],
+          "work": [
+            "building",
+            "systems"
+          ]
+        }
+      },
+      {
+        "id": "automate",
+        "label": "Automate repetitive work and make systems reliable",
+        "signals": {
+          "interests": [
+            "automation",
+            "infrastructure"
+          ],
+          "work": [
+            "automation",
+            "reliability",
+            "systems"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "id": "output",
+    "prompt": "What would you rather have produced after a good week of work?",
+    "options": [
+      {
+        "id": "insight",
+        "label": "A useful insight, dashboard or recommendation",
+        "signals": {
+          "interests": [
+            "analytics",
+            "business"
+          ],
+          "work": [
+            "analysis",
+            "communication"
+          ]
+        }
+      },
+      {
+        "id": "product",
+        "label": "A working feature or application",
+        "signals": {
+          "interests": [
+            "products",
+            "software"
+          ],
+          "work": [
+            "building",
+            "user_experience"
+          ]
+        }
+      },
+      {
+        "id": "model",
+        "label": "A model, experiment or AI capability",
+        "signals": {
+          "interests": [
+            "ai",
+            "models",
+            "research"
+          ],
+          "work": [
+            "experimentation",
+            "analysis"
+          ]
+        }
+      },
+      {
+        "id": "platform",
+        "label": "A faster, safer or more reliable technical platform",
+        "signals": {
+          "interests": [
+            "systems",
+            "cloud"
+          ],
+          "work": [
+            "reliability",
+            "systems",
+            "automation"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "id": "depth",
+    "prompt": "What matters most in your next career move?",
+    "options": [
+      {
+        "id": "fast",
+        "label": "Reach a realistic role quickly using what I already know",
+        "signals": {
+          "goals": [
+            "fast_transition"
+          ]
+        }
+      },
+      {
+        "id": "deep",
+        "label": "Build deep technical expertise, even if the route is longer",
+        "signals": {
+          "goals": [
+            "technical_depth"
+          ]
+        }
+      },
+      {
+        "id": "portfolio",
+        "label": "Build visible projects I can show recruiters or clients",
+        "signals": {
+          "goals": [
+            "portfolio"
+          ]
+        }
+      },
+      {
+        "id": "impact",
+        "label": "Work close to business or product decisions",
+        "signals": {
+          "goals": [
+            "business_impact"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "id": "collaboration",
+    "prompt": "Which working style sounds closest to you?",
+    "options": [
+      {
+        "id": "investigate",
+        "label": "Investigate a question, then explain the conclusion",
+        "signals": {
+          "work": [
+            "analysis",
+            "investigation",
+            "communication"
+          ]
+        }
+      },
+      {
+        "id": "craft",
+        "label": "Iterate on a product until the experience feels right",
+        "signals": {
+          "work": [
+            "building",
+            "visual",
+            "user_experience"
+          ]
+        }
+      },
+      {
+        "id": "architect",
+        "label": "Break down a technical system and make trade-offs",
+        "signals": {
+          "work": [
+            "systems",
+            "problem_solving",
+            "building"
+          ]
+        }
+      },
+      {
+        "id": "guard",
+        "label": "Find failure modes and make the process dependable",
+        "signals": {
+          "work": [
+            "reliability",
+            "automation",
+            "investigation"
+          ]
+        }
+      }
+    ]
+  }
+]

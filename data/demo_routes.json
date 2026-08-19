@@ -1,0 +1,186 @@
+{
+  "ml_engineer": {
+    "label": "ML Engineer",
+    "description": "Build, evaluate and deploy machine-learning systems.",
+    "targets": {
+      "Python": 0.86,
+      "NumPy": 0.76,
+      "Pandas": 0.78,
+      "Probability": 0.74,
+      "Statistics": 0.79,
+      "Linear Algebra": 0.68,
+      "Machine Learning": 0.86,
+      "Model Evaluation": 0.8,
+      "Feature Engineering": 0.72,
+      "Git": 0.66,
+      "REST APIs": 0.6,
+      "Deployment": 0.66
+    }
+  },
+  "data_analyst": {
+    "label": "Data Analyst",
+    "description": "Analyze, visualize and communicate structured data for decisions.",
+    "targets": {
+      "Python": 0.72,
+      "Pandas": 0.84,
+      "SQL": 0.86,
+      "Probability": 0.62,
+      "Statistics": 0.74,
+      "Data Visualization": 0.86,
+      "Git": 0.52
+    }
+  },
+  "frontend_developer": {
+    "label": "Frontend Developer",
+    "description": "Build accessible, tested and performant modern web interfaces.",
+    "targets": {
+      "HTML": 0.88,
+      "CSS": 0.86,
+      "JavaScript": 0.86,
+      "DOM": 0.78,
+      "React": 0.84,
+      "TypeScript": 0.72,
+      "Frontend Testing": 0.68,
+      "Accessibility": 0.72,
+      "State Management": 0.7,
+      "Web Performance": 0.62,
+      "Git": 0.64
+    }
+  },
+  "data_scientist": {
+    "label": "Data Scientist",
+    "description": "Use statistics, experimentation and machine learning to answer complex data questions.",
+    "targets": {
+      "Python": 0.8,
+      "Pandas": 0.82,
+      "SQL": 0.74,
+      "Probability": 0.8,
+      "Statistics": 0.84,
+      "Linear Algebra": 0.68,
+      "Data Visualization": 0.72,
+      "Machine Learning": 0.8,
+      "Model Evaluation": 0.76,
+      "Feature Engineering": 0.68,
+      "Git": 0.56
+    }
+  },
+  "ai_engineer": {
+    "label": "AI Engineer",
+    "description": "Turn machine-learning capabilities into reliable AI-enabled applications and services.",
+    "targets": {
+      "Python": 0.84,
+      "Machine Learning": 0.76,
+      "Model Evaluation": 0.68,
+      "REST APIs": 0.78,
+      "Deployment": 0.78,
+      "System Design": 0.7,
+      "Git": 0.7,
+      "SQL": 0.58
+    }
+  },
+  "backend_developer": {
+    "label": "Backend Developer",
+    "description": "Build APIs, data services and reliable server-side application systems.",
+    "targets": {
+      "Programming Fundamentals": 0.82,
+      "Python": 0.82,
+      "SQL": 0.78,
+      "REST APIs": 0.86,
+      "Git": 0.72,
+      "Deployment": 0.68,
+      "System Design": 0.72
+    }
+  },
+  "fullstack_developer": {
+    "label": "Full-Stack Developer",
+    "description": "Build complete web products across frontend, APIs, data and deployment.",
+    "targets": {
+      "HTML": 0.78,
+      "CSS": 0.74,
+      "JavaScript": 0.82,
+      "DOM": 0.68,
+      "React": 0.76,
+      "TypeScript": 0.66,
+      "REST APIs": 0.76,
+      "SQL": 0.68,
+      "Git": 0.7,
+      "Deployment": 0.62,
+      "System Design": 0.58
+    }
+  },
+  "product_analyst": {
+    "label": "Product Analyst",
+    "description": "Use data, experiments and product metrics to improve digital products and decisions.",
+    "targets": {
+      "SQL": 0.86,
+      "Pandas": 0.68,
+      "Probability": 0.68,
+      "Statistics": 0.78,
+      "Data Visualization": 0.82,
+      "Python": 0.62
+    }
+  },
+  "data_engineer": {
+    "label": "Data Engineer",
+    "description": "Build dependable data pipelines, services and data infrastructure for analytics and ML.",
+    "targets": {
+      "Python": 0.82,
+      "SQL": 0.86,
+      "Pandas": 0.7,
+      "REST APIs": 0.66,
+      "Git": 0.72,
+      "Deployment": 0.72,
+      "System Design": 0.78
+    }
+  },
+  "devops_engineer": {
+    "label": "DevOps / Platform Engineer",
+    "description": "Automate delivery, deployment and reliable operation of software systems.",
+    "targets": {
+      "Programming Fundamentals": 0.66,
+      "Python": 0.66,
+      "Git": 0.86,
+      "REST APIs": 0.62,
+      "Deployment": 0.88,
+      "System Design": 0.78
+    }
+  },
+  "qa_automation_engineer": {
+    "label": "QA Automation Engineer",
+    "description": "Design automated tests and quality systems that make software changes safer.",
+    "targets": {
+      "Programming Fundamentals": 0.72,
+      "JavaScript": 0.72,
+      "TypeScript": 0.64,
+      "Frontend Testing": 0.88,
+      "REST APIs": 0.66,
+      "Git": 0.72
+    }
+  },
+  "bi_analyst": {
+    "label": "BI Analyst",
+    "description": "Turn operational data into dashboards, metrics and decision-ready business reporting.",
+    "targets": {
+      "SQL": 0.88,
+      "Pandas": 0.66,
+      "Statistics": 0.66,
+      "Data Visualization": 0.9,
+      "Python": 0.56
+    }
+  },
+  "ui_engineer": {
+    "label": "UI Engineer",
+    "description": "Build polished design-system-driven interfaces with strong accessibility and performance.",
+    "targets": {
+      "HTML": 0.86,
+      "CSS": 0.9,
+      "JavaScript": 0.78,
+      "React": 0.8,
+      "TypeScript": 0.7,
+      "Accessibility": 0.84,
+      "Web Performance": 0.72,
+      "Frontend Testing": 0.64,
+      "Git": 0.64
+    }
+  }
+}

@@ -1,0 +1,78 @@
+{
+  "synthetic_profiles": 60,
+  "next_actions_checked": 60,
+  "prerequisite_violation_rate": 0.0,
+  "route_backed_resource_rate": 1.0,
+  "adaptation_case": {
+    "prerequisite_precedes_dependent": true,
+    "next_after_failure": "Probability Reasoning",
+    "route_changed": true
+  },
+  "novel_career_case": {
+    "works": true,
+    "goal_title": "Spatial Computing Engineer",
+    "resource_count": 9,
+    "not_in_fallback_catalog": true
+  },
+  "career_discovery_benchmark": {
+    "cases": [
+      {
+        "case": "analytics",
+        "top3": [
+          "Analytics Engineer",
+          "Data Analyst",
+          "BI Analyst"
+        ],
+        "families": [
+          "Data",
+          "Data",
+          "Data"
+        ],
+        "expected_family_hit": true
+      },
+      {
+        "case": "interface",
+        "top3": [
+          "UI Engineer",
+          "Frontend Developer",
+          "Accessibility Engineer"
+        ],
+        "families": [
+          "Software & Design",
+          "Software",
+          "Software & Design"
+        ],
+        "expected_family_hit": true
+      },
+      {
+        "case": "systems",
+        "top3": [
+          "DevOps Engineer",
+          "Site Reliability Engineer",
+          "Data Engineer"
+        ],
+        "families": [
+          "Infrastructure",
+          "Infrastructure",
+          "Data"
+        ],
+        "expected_family_hit": true
+      },
+      {
+        "case": "security",
+        "top3": [
+          "Cybersecurity Analyst",
+          "Software Engineer",
+          "Cloud Engineer"
+        ],
+        "families": [
+          "Security",
+          "Software",
+          "Infrastructure"
+        ],
+        "expected_family_hit": true
+      }
+    ],
+    "top3_family_hit_rate": 1.0
+  }
+}

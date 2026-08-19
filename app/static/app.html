@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>PathFinder — Career direction + adaptive learning</title>
+  <script src="/static/theme-init.js"></script>
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body class="app-body auth-pending">
+<div class="app-shell" id="appShell">
+  <aside class="sidebar" id="sidebar">
+    <a class="brand" href="/"><span class="brand-mark">↗</span><span>PathFinder</span></a>
+    <div class="goal-mini" id="goalMini"><span class="goal-dot"></span><div><small>Current goal</small><b>Set up your route</b></div></div>
+    <nav class="side-nav" id="sideNav">
+      <button data-route="discover"><span>✦</span><b>Discover</b></button>
+      <button data-route="compare"><span>⇄</span><b>Compare</b></button>
+      <div class="nav-divider"></div>
+      <button data-route="today"><span>◉</span><b>Today</b></button>
+      <button data-route="path"><span>⌁</span><b>Path</b></button>
+      <button data-route="learn"><span>▤</span><b>Learn</b></button>
+      <button data-route="checkin"><span>✓</span><b>Quick Test</b></button>
+      <button data-route="progress"><span>◫</span><b>Progress</b></button>
+      <button data-route="mentor"><span>✦</span><b>Mentor</b></button>
+    </nav>
+    <div class="sidebar-spacer"></div>
+    <div class="ai-mini" id="aiMini"><span class="status-dot"></span><div><small>AI mode</small><b>Checking…</b></div></div>
+    <button class="side-settings" data-route="settings"><span>⚙</span><b>Settings</b></button>
+    <button class="side-settings account-signout" id="sideSignOut" hidden><span>↪</span><b>Sign out</b></button>
+    <button class="profile-mini" id="profileButton" type="button" aria-label="Open profile"><div class="avatar" id="miniAvatar">L</div><div><b id="miniName">Learner</b><small id="miniMeta">No route yet</small></div></button>
+  </aside>
+
+  <main class="main-area">
+    <header class="topbar">
+      <button class="icon-btn mobile-only" id="mobileMenu">☰</button>
+      <div class="breadcrumb" id="breadcrumb">Today</div>
+      <div class="top-actions">
+        <button class="account-btn" id="accountBtn"><span class="account-dot"></span><b>Sign in</b></button>
+        <button class="ai-route-btn" id="aiRouteBtn" title="Choose AI provider/model"><span class="status-dot"></span><b>AI Auto</b><small>router</small></button>
+        <button class="icon-btn theme-toggle" id="themeToggle" title="Quick light/dark toggle" aria-label="Toggle light and dark mode">☀</button><button class="icon-btn" id="themePicker" title="Choose theme" aria-label="Choose theme">◈</button>
+        <button class="command-btn" id="quickAsk"><span>✦</span> Ask PathFinder <kbd>Ctrl K</kbd></button>
+        <button class="icon-btn" id="topCheck" title="Open Quick Test">✓</button>
+        <div class="avatar" id="topAvatar" role="button" tabindex="0" title="Open profile" aria-label="Open profile">L</div>
+      </div>
+    </header>
+    <section class="page" id="page"></section>
+  </main>
+</div>
+
+<div class="auth-overlay" id="authOverlay" aria-live="polite">
+  <div class="auth-boot">
+    <div class="auth-boot-mark">PF</div>
+    <div class="eyebrow">Secure workspace</div>
+    <h1>Opening PathFinder</h1>
+    <p>Checking your session before loading learner data.</p>
+    <div class="auth-boot-line"><i></i></div>
+  </div>
+</div>
+
+<div class="modal-shell" id="modal" aria-hidden="true"><div class="modal-backdrop" data-close-modal></div><div class="modal-card"><button class="modal-x" data-close-modal>×</button><div id="modalBody"></div></div></div>
+<div class="toast" id="toast"><b id="toastTitle"></b><span id="toastText"></span></div>
+<script src="/static/graph.js"></script>
+<script src="/static/app.js"></script>
+</body>
+</html>
