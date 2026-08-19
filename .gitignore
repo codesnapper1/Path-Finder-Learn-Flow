@@ -14,7 +14,6 @@ logs/
 .DS_Store
 
 # Local-only project utilities and validation material
-scripts/
 tests/
 .github/
 *.bat
