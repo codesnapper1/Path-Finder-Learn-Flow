@@ -12,3 +12,11 @@ data/*.db-shm
 logs/
 *.log
 .DS_Store
+
+# Local-only project utilities and validation material
+scripts/
+tests/
+.github/
+*.bat
+*.md
+!README.md
