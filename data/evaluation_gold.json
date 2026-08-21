@@ -1,0 +1,10 @@
+[
+  {"query":"learn Python syntax functions modules and data structures","expected_ids":["python-tutorial","coursera-py4e","kaggle-python"]},
+  {"query":"learn pandas DataFrames cleaning grouping and analysis","expected_ids":["pandas-getting-started","kaggle-pandas"]},
+  {"query":"machine learning supervised learning generalization model validation","expected_ids":["google-ml-crash-course","coursera-ml-specialization","sklearn-getting-started"]},
+  {"query":"learn React components state hooks user interfaces","expected_ids":["react-learn"]},
+  {"query":"learn web accessibility keyboard semantics labels","expected_ids":["mdn-accessibility"]},
+  {"query":"learn Git commits branches merges version control","expected_ids":["pro-git"]},
+  {"query":"learn SQL joins grouping queries relational data","expected_ids":["postgres-sql-tutorial"]},
+  {"query":"learn deployment containers Docker packaging","expected_ids":["docker-get-started"]}
+]

@@ -1,0 +1,72 @@
+{
+  "schema_version": "1.0",
+  "generated_at": "2026-08-21",
+  "datasets": [
+    {
+      "id": "pathfinder-curated-resource-metadata",
+      "title": "PathFinder curated resource metadata",
+      "source_id": "pathfinder",
+      "file": "resource_catalog.json",
+      "record_type": "course_and_learning_resource_metadata",
+      "redistributes_content": false,
+      "license_gate": "Every record must have an official URL and an explicit access mode; content is never copied."
+    },
+    {
+      "id": "skillscommons-taaccct-curated",
+      "title": "SkillsCommons TAACCCT course metadata subset",
+      "source_id": "skillscommons",
+      "file": "resource_catalog.json",
+      "record_type": "curated_link_metadata",
+      "redistributes_content": false,
+      "license_id": "CC-BY-4.0",
+      "source_url": "https://support.skillscommons.org/faqs/",
+      "checked_at": "2026-08-21",
+      "attribution": "SkillsCommons and each named contributing institution; item-level exceptions apply."
+    },
+    {
+      "id": "esco-live-taxonomy",
+      "title": "ESCO occupations and skills",
+      "source_id": "esco",
+      "record_type": "live_api",
+      "bundled": false,
+      "license_id": "ESCO-reuse-policy",
+      "attribution": "This service uses the ESCO classification of the European Commission."
+    },
+    {
+      "id": "ror-organization-registry",
+      "title": "Research Organization Registry",
+      "source_id": "ror",
+      "record_type": "optional_registry_api_or_dump",
+      "bundled": false,
+      "license_id": "CC0-1.0"
+    },
+    {
+      "id": "onet-occupation-taxonomy",
+      "title": "O*NET database",
+      "source_id": "onet",
+      "record_type": "optional_download",
+      "bundled": false,
+      "license_id": "CC-BY-4.0"
+    },
+    {
+      "id": "hf-common-pile-oercommons-9b330516",
+      "title": "Common Pile OERCommons governed training/runtime source",
+      "source_id": "oercommons",
+      "record_type": "runtime_open_resource_metadata_and_retrieval_training",
+      "bundled": false,
+      "license_id": "item-level-public-domain-or-CC-BY-4.0",
+      "source_url": "https://huggingface.co/datasets/common-pile/oercommons",
+      "checked_at": "2026-08-21"
+    },
+    {
+      "id": "uci-oulad-349",
+      "title": "Open University Learning Analytics Dataset",
+      "source_id": "open_university_oulad",
+      "record_type": "offline_readiness_model_training",
+      "bundled": false,
+      "license_id": "CC-BY-4.0",
+      "source_url": "https://archive.ics.uci.edu/dataset/349/open+university+learning+analytics+dataset",
+      "checked_at": "2026-08-21"
+    }
+  ]
+}

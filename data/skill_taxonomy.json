@@ -1,0 +1,184 @@
+[
+  {
+    "id": "programming-fundamentals",
+    "name": "Programming Fundamentals",
+    "description": "Variables, control flow, functions, decomposition and debugging basics.",
+    "domain": "general",
+    "level_band": 1
+  },
+  {
+    "id": "git",
+    "name": "Git",
+    "description": "Version control, commits, branches, merges and collaboration.",
+    "domain": "general",
+    "level_band": 1
+  },
+  {
+    "id": "python",
+    "name": "Python",
+    "description": "Python syntax, data structures, functions, modules and practical programming.",
+    "domain": "general",
+    "level_band": 1
+  },
+  {
+    "id": "numpy",
+    "name": "NumPy",
+    "description": "Numerical arrays, vectorization, broadcasting and matrix operations.",
+    "domain": "general",
+    "level_band": 1
+  },
+  {
+    "id": "pandas",
+    "name": "Pandas",
+    "description": "DataFrames, cleaning, joins, grouping, transformation and analysis.",
+    "domain": "general",
+    "level_band": 1
+  },
+  {
+    "id": "sql",
+    "name": "SQL",
+    "description": "Relational querying, joins, grouping, subqueries and analytical SQL.",
+    "domain": "general",
+    "level_band": 1
+  },
+  {
+    "id": "data-visualization",
+    "name": "Data Visualization",
+    "description": "Clear charts, visual encoding and communication of analytical findings.",
+    "domain": "general",
+    "level_band": 1
+  },
+  {
+    "id": "probability",
+    "name": "Probability",
+    "description": "Events, conditional probability, distributions and expectation.",
+    "domain": "general",
+    "level_band": 1
+  },
+  {
+    "id": "statistics",
+    "name": "Statistics",
+    "description": "Descriptive statistics, inference, confidence intervals and hypothesis testing.",
+    "domain": "general",
+    "level_band": 1
+  },
+  {
+    "id": "linear-algebra",
+    "name": "Linear Algebra",
+    "description": "Vectors, matrices, linear transformations and core ML math intuition.",
+    "domain": "general",
+    "level_band": 1
+  },
+  {
+    "id": "machine-learning",
+    "name": "Machine Learning",
+    "description": "Supervised learning, model fitting, feature handling and validation.",
+    "domain": "general",
+    "level_band": 1
+  },
+  {
+    "id": "model-evaluation",
+    "name": "Model Evaluation",
+    "description": "Cross-validation, leakage, metrics, error analysis and model comparison.",
+    "domain": "general",
+    "level_band": 1
+  },
+  {
+    "id": "feature-engineering",
+    "name": "Feature Engineering",
+    "description": "Transforming raw inputs into informative features for models.",
+    "domain": "general",
+    "level_band": 1
+  },
+  {
+    "id": "deployment",
+    "name": "Deployment",
+    "description": "Packaging and serving applications/models with production-minded practices.",
+    "domain": "general",
+    "level_band": 1
+  },
+  {
+    "id": "rest-apis",
+    "name": "REST APIs",
+    "description": "HTTP, resources, methods, status codes and API design fundamentals.",
+    "domain": "general",
+    "level_band": 1
+  },
+  {
+    "id": "html",
+    "name": "HTML",
+    "description": "Semantic markup, forms, structure and accessibility-friendly HTML.",
+    "domain": "general",
+    "level_band": 1
+  },
+  {
+    "id": "css",
+    "name": "CSS",
+    "description": "Layout, responsive design, flexbox, grid and maintainable styling.",
+    "domain": "general",
+    "level_band": 1
+  },
+  {
+    "id": "javascript",
+    "name": "JavaScript",
+    "description": "Modern JavaScript syntax, functions, objects, async behavior and modules.",
+    "domain": "general",
+    "level_band": 1
+  },
+  {
+    "id": "dom",
+    "name": "DOM",
+    "description": "Browser DOM traversal, events, stateful interactions and UI manipulation.",
+    "domain": "general",
+    "level_band": 1
+  },
+  {
+    "id": "react",
+    "name": "React",
+    "description": "Components, props, state, hooks and reusable UI composition.",
+    "domain": "general",
+    "level_band": 1
+  },
+  {
+    "id": "typescript",
+    "name": "TypeScript",
+    "description": "Static typing for JavaScript, interfaces, generics and safer application code.",
+    "domain": "general",
+    "level_band": 1
+  },
+  {
+    "id": "frontend-testing",
+    "name": "Frontend Testing",
+    "description": "Unit, component and interaction testing for frontend applications.",
+    "domain": "general",
+    "level_band": 1
+  },
+  {
+    "id": "accessibility",
+    "name": "Accessibility",
+    "description": "Keyboard access, semantics, labels, contrast and inclusive interface design.",
+    "domain": "general",
+    "level_band": 1
+  },
+  {
+    "id": "state-management",
+    "name": "State Management",
+    "description": "Managing client application state, derived state and data flow.",
+    "domain": "general",
+    "level_band": 1
+  },
+  {
+    "id": "web-performance",
+    "name": "Web Performance",
+    "description": "Rendering, loading, bundles, caching and practical frontend optimization.",
+    "domain": "general",
+    "level_band": 1
+  },
+  {
+    "id": "system-design",
+    "name": "System Design",
+    "description": "Scalability, boundaries, services, data flow, caching and system trade-offs.",
+    "domain": "general",
+    "level_band": 1
+  }
+]

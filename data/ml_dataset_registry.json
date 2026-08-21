@@ -1,0 +1,53 @@
+{
+  "schema_version": "1.0",
+  "checked_at": "2026-08-21",
+  "policy": {
+    "raw_data_bundled": false,
+    "training_requires_approved_dataset": true,
+    "checksum_required": true,
+    "unknown_license_action": "reject",
+    "sensitive_features_action": "exclude"
+  },
+  "datasets": [
+    {
+      "id": "uci-oulad-349",
+      "title": "Open University Learning Analytics Dataset",
+      "publisher": "The Open University via UCI Machine Learning Repository",
+      "official_page": "https://archive.ics.uci.edu/dataset/349/open+university+learning+analytics+dataset",
+      "download_url": "https://archive.ics.uci.edu/static/public/349/open%2Buniversity%2Blearning%2Banalytics%2Bdataset.zip",
+      "download_domains": ["archive.ics.uci.edu"],
+      "filename": "oulad.zip",
+      "sha256": "f2ed1902616c1fe8d2824d872c0b7d2d72be435bf0124d077044fe4be2c6d3e4",
+      "license_id": "CC-BY-4.0",
+      "license_url": "https://creativecommons.org/licenses/by/4.0/",
+      "approved": true,
+      "approved_uses": ["offline_readiness_research", "non_sensitive_completion_calibration"],
+      "prohibited_features": ["gender", "region", "imd_band", "age_band", "disability"],
+      "raw_data_policy": "Download for training only. Do not commit or redistribute raw learner rows.",
+      "limitations": "Seven anonymized Open University modules are not representative of every learner, provider, country or subject. The model must not make admissions, employment or other high-stakes decisions."
+    },
+    {
+      "id": "hf-common-pile-oercommons-9b330516",
+      "title": "Common Pile OERCommons",
+      "publisher": "Common Pile on Hugging Face",
+      "official_page": "https://huggingface.co/datasets/common-pile/oercommons",
+      "download_url": "https://huggingface.co/datasets/common-pile/oercommons/resolve/9b3305165b01bec541b6a6baaba2b5b8566dfe29/00000_oercommons.json.gz",
+      "download_domains": ["huggingface.co"],
+      "filename": "oercommons.json.gz",
+      "revision": "9b3305165b01bec541b6a6baaba2b5b8566dfe29",
+      "sha256": "6582d00a93ffcddad76beace4866e42ff9f1c5bc1f3985cc8f117d51271027b8",
+      "license_id": "item-level",
+      "approved": true,
+      "approved_uses": ["course_text_retrieval_training"],
+      "accepted_item_licenses": [
+        "Public Domain",
+        "Creative Commons - Attribution - https://creativecommons.org/licenses/by/4.0/"
+      ],
+      "excluded_item_licenses": [
+        "Creative Commons - Attribution Share-Alike - https://creativecommons.org/licenses/by-sa/4.0/"
+      ],
+      "raw_data_policy": "Use only allow-listed item licenses. Do not commit the raw corpus or copy lesson content into the production catalog.",
+      "limitations": "The publisher warns that item license metadata can be wrong. PathFinder uses only aggregate hashed document-frequency weights and retains no lesson text in the trained artifact."
+    }
+  ]
+}
