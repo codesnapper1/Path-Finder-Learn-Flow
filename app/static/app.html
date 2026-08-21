@@ -1,64 +1,76 @@
 <!doctype html>
 <html lang="en" data-theme="dark">
 <head>
-  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="color-scheme" content="dark light">
   <title>PathFinder — Career direction + adaptive learning</title>
-  <script src="/static/theme-init.js"></script>
-  <link rel="stylesheet" href="/static/styles.css">
+  <script src="/static/theme-init.2234b35d14b2.js"></script>
+  <link rel="stylesheet" href="/static/styles.f766e331f606.css">
 </head>
 <body class="app-body auth-pending">
+<a class="skip-link" href="#page">Skip to main content</a>
 <div class="app-shell" id="appShell">
-  <aside class="sidebar" id="sidebar">
-    <a class="brand" href="/"><span class="brand-mark">↗</span><span>PathFinder</span></a>
-    <div class="goal-mini" id="goalMini"><span class="goal-dot"></span><div><small>Current goal</small><b>Set up your route</b></div></div>
-    <nav class="side-nav" id="sideNav">
-      <button data-route="discover"><span>✦</span><b>Discover</b></button>
-      <button data-route="compare"><span>⇄</span><b>Compare</b></button>
-      <div class="nav-divider"></div>
-      <button data-route="today"><span>◉</span><b>Today</b></button>
-      <button data-route="path"><span>⌁</span><b>Path</b></button>
-      <button data-route="learn"><span>▤</span><b>Learn</b></button>
-      <button data-route="checkin"><span>✓</span><b>Quick Test</b></button>
-      <button data-route="progress"><span>◫</span><b>Progress</b></button>
-      <button data-route="mentor"><span>✦</span><b>Mentor</b></button>
+  <aside class="sidebar" id="sidebar" aria-label="Primary navigation">
+    <a class="brand" href="/"><span class="brand-mark" aria-hidden="true">↗</span><span>PathFinder</span></a>
+    <div class="goal-mini" id="goalMini"><span class="goal-dot" aria-hidden="true"></span><div><small>Current goal</small><b>Set up your route</b></div></div>
+    <nav class="side-nav" id="sideNav" aria-label="Workspace">
+      <button type="button" data-route="discover"><span aria-hidden="true">✦</span><b>Discover</b></button>
+      <button type="button" data-route="compare"><span aria-hidden="true">⇄</span><b>Compare</b></button>
+      <div class="nav-divider" aria-hidden="true"></div>
+      <button type="button" data-route="today"><span aria-hidden="true">◉</span><b>Today</b></button>
+      <button type="button" data-route="path"><span aria-hidden="true">⌁</span><b>Path</b></button>
+      <button type="button" data-route="learn"><span aria-hidden="true">▤</span><b>Learn</b></button>
+      <button type="button" data-route="checkin"><span aria-hidden="true">✓</span><b>Quick Test</b></button>
+      <button type="button" data-route="progress"><span aria-hidden="true">◫</span><b>Progress</b></button>
+      <button type="button" data-route="mentor"><span aria-hidden="true">✦</span><b>Mentor</b></button>
     </nav>
     <div class="sidebar-spacer"></div>
-    <div class="ai-mini" id="aiMini"><span class="status-dot"></span><div><small>AI mode</small><b>Checking…</b></div></div>
-    <button class="side-settings" data-route="settings"><span>⚙</span><b>Settings</b></button>
-    <button class="side-settings account-signout" id="sideSignOut" hidden><span>↪</span><b>Sign out</b></button>
-    <button class="profile-mini" id="profileButton" type="button" aria-label="Open profile"><div class="avatar" id="miniAvatar">L</div><div><b id="miniName">Learner</b><small id="miniMeta">No route yet</small></div></button>
+    <div class="ai-mini" id="aiMini" aria-live="polite"><span class="status-dot" aria-hidden="true"></span><div><small>AI mode</small><b>Checking…</b></div></div>
+    <button type="button" class="side-settings" data-route="settings"><span aria-hidden="true">⚙</span><b>Settings</b></button>
+    <button type="button" class="side-settings account-signout" id="sideSignOut" hidden><span aria-hidden="true">↪</span><b>Sign out</b></button>
+    <button class="profile-mini" id="profileButton" type="button" aria-label="Open profile"><span class="avatar" id="miniAvatar" aria-hidden="true">L</span><span><b id="miniName">Learner</b><small id="miniMeta">No route yet</small></span></button>
   </aside>
 
-  <main class="main-area">
+  <button class="nav-scrim" id="navScrim" type="button" hidden aria-label="Close navigation"></button>
+
+  <main class="main-area" id="mainArea">
     <header class="topbar">
-      <button class="icon-btn mobile-only" id="mobileMenu">☰</button>
-      <div class="breadcrumb" id="breadcrumb">Today</div>
+      <button class="icon-btn mobile-only" id="mobileMenu" type="button" aria-label="Open navigation" aria-controls="sidebar" aria-expanded="false">☰</button>
+      <div class="breadcrumb" id="breadcrumb" aria-live="polite">Today</div>
       <div class="top-actions">
-        <button class="account-btn" id="accountBtn"><span class="account-dot"></span><b>Sign in</b></button>
-        <button class="ai-route-btn" id="aiRouteBtn" title="Choose AI provider/model"><span class="status-dot"></span><b>AI Auto</b><small>router</small></button>
-        <button class="icon-btn theme-toggle" id="themeToggle" title="Quick light/dark toggle" aria-label="Toggle light and dark mode">☀</button><button class="icon-btn" id="themePicker" title="Choose theme" aria-label="Choose theme">◈</button>
-        <button class="command-btn" id="quickAsk"><span>✦</span> Ask PathFinder <kbd>Ctrl K</kbd></button>
-        <button class="icon-btn" id="topCheck" title="Open Quick Test">✓</button>
-        <div class="avatar" id="topAvatar" role="button" tabindex="0" title="Open profile" aria-label="Open profile">L</div>
+        <button class="account-btn" id="accountBtn" type="button"><span class="account-dot" aria-hidden="true"></span><b>Sign in</b></button>
+        <button class="ai-route-btn" id="aiRouteBtn" type="button" title="Choose AI provider/model"><span class="status-dot" aria-hidden="true"></span><b>AI Auto</b><small>router</small></button>
+        <button class="icon-btn theme-toggle" id="themeToggle" type="button" title="Quick light/dark toggle" aria-label="Toggle light and dark mode">☀</button>
+        <button class="icon-btn" id="themePicker" type="button" title="Choose theme" aria-label="Choose theme">◈</button>
+        <button class="command-btn" id="quickAsk" type="button"><span aria-hidden="true">✦</span> Ask PathFinder <kbd>Ctrl K</kbd></button>
+        <button class="icon-btn" id="topCheck" type="button" title="Open Quick Test" aria-label="Open Quick Test">✓</button>
+        <button class="avatar avatar-btn" id="topAvatar" type="button" title="Open profile" aria-label="Open profile">L</button>
       </div>
     </header>
-    <section class="page" id="page"></section>
+    <section class="page" id="page" tabindex="-1"></section>
   </main>
 </div>
 
 <div class="auth-overlay" id="authOverlay" aria-live="polite">
   <div class="auth-boot">
-    <div class="auth-boot-mark">PF</div>
+    <div class="auth-boot-mark" aria-hidden="true">PF</div>
     <div class="eyebrow">Secure workspace</div>
     <h1>Opening PathFinder</h1>
     <p>Checking your session before loading learner data.</p>
-    <div class="auth-boot-line"><i></i></div>
+    <div class="auth-boot-line" aria-hidden="true"><i></i></div>
   </div>
 </div>
 
-<div class="modal-shell" id="modal" aria-hidden="true"><div class="modal-backdrop" data-close-modal></div><div class="modal-card"><button class="modal-x" data-close-modal>×</button><div id="modalBody"></div></div></div>
-<div class="toast" id="toast"><b id="toastTitle"></b><span id="toastText"></span></div>
-<script src="/static/graph.js"></script>
-<script src="/static/app.js"></script>
+<div class="modal-shell" id="modal" hidden aria-hidden="true">
+  <button class="modal-backdrop" type="button" data-close-modal aria-label="Close dialog"></button>
+  <section class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modalTitle" tabindex="-1">
+    <button class="modal-x" type="button" data-close-modal aria-label="Close dialog">×</button>
+    <div id="modalBody"></div>
+  </section>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite" aria-atomic="true"><b id="toastTitle"></b><span id="toastText"></span></div>
+<script src="/static/graph.f0eb217863d1.js" defer></script>
+<script src="/static/app.b7de55a9f55c.js" defer></script>
 </body>
 </html>

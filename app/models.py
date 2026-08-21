@@ -95,6 +95,7 @@ class LearningSessionCompleteIn(BaseModel):
 
 class LearningCoachIn(BaseModel):
     message: str = Field(min_length=1, max_length=1600)
+    step_id: Optional[str] = Field(default=None, min_length=1, max_length=80)
 
 class LearningContentPrepareIn(BaseModel):
     user_id: str

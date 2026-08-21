@@ -4,6 +4,10 @@ from collections import defaultdict, deque
 from .catalog import SKILLS, PREREQUISITES, ROLES, RESOURCES
 from . import db
 from .career_dynamic import rank_candidates, load_bootstrap
+from .credibility import score_resource, provider_searches
+from .retrieval import semantic_evidence, build_query
+from .prerequisite import enrich_model, path_edges, edge_summary
+from .policy import recommendation_policy, threshold
 
 TARGETS={'working':.64,'strong':.76,'advanced':.86}
 EVIDENCE_SEEDS={'none':None,'basic':.40,'some':.56,'strong':.76}
@@ -83,6 +87,60 @@ def evidence_state(mastery:float,conf:float,target:float)->str:
     return 'not_started'
 
 
+_SKILL_ALIASES = {
+    'data analytics': {'data analysis', 'analytics', 'business analytics'},
+    'data science': {'data analysis', 'analytics', 'statistical analysis'},
+    'programming fundamentals': {'coding fundamentals', 'computer programming', 'programming basics'},
+    'machine learning': {'ml', 'predictive modeling', 'predictive analytics'},
+    'artificial intelligence': {'ai', 'machine intelligence'},
+    'web development': {'frontend development', 'front end development', 'full stack development'},
+    'android development': {'mobile development', 'android programming', 'mobile app development'},
+    'industrial automation': {'automation', 'plc', 'programmable logic controllers'},
+    'electrical controls': {'control systems', 'industrial controls', 'electrical control systems'},
+    'health sciences': {'healthcare', 'health care', 'medical science'},
+    'gis': {'geographic information systems', 'geomatics', 'geospatial'},
+    'cybersecurity': {'cyber security', 'information security', 'network security'},
+}
+_SKILL_STOP = {'and', 'the', 'for', 'with', 'of', 'to', 'in', 'using', 'fundamentals', 'basics', 'introduction'}
+
+
+def _normal_skill(value: str) -> str:
+    text = re.sub(r'[^a-z0-9+#.]+', ' ', str(value or '').lower()).strip()
+    return re.sub(r'\s+', ' ', text)
+
+
+def _canonical_skill(value: str) -> str:
+    normal = _normal_skill(value)
+    for canonical, aliases in _SKILL_ALIASES.items():
+        if normal == canonical or normal in aliases:
+            return canonical
+    return normal
+
+
+def skill_match_score(route_skill: str, catalog_skill: str) -> float:
+    """Conservative lexical/alias matcher for dynamic AI skill labels.
+
+    It expands catalog coverage without pretending unrelated adjacent skills are exact.
+    Scores below .46 never qualify as course coverage.
+    """
+    a, b = _canonical_skill(route_skill), _canonical_skill(catalog_skill)
+    if not a or not b:
+        return 0.0
+    if a == b:
+        return 1.0
+    if len(a) >= 4 and (a in b or b in a):
+        return .86
+    ta = {x for x in a.split() if x not in _SKILL_STOP}
+    tb = {x for x in b.split() if x not in _SKILL_STOP}
+    if not ta or not tb:
+        return 0.0
+    overlap = len(ta & tb)
+    containment = overlap / max(1, min(len(ta), len(tb)))
+    jaccard = overlap / len(ta | tb)
+    score = .68 * containment + .32 * jaccard
+    return round(score if score >= threshold('skill_match_min') else 0.0, 3)
+
+
 def _seed_spec(role:str):
     targets=ROLES[role]['targets']; required=set(targets); stack=list(targets)
     parents=defaultdict(dict); children=defaultdict(list)
@@ -105,8 +163,11 @@ def _seed_spec(role:str):
             if p in required:edges.append({'from':p,'to':child,'threshold':t})
     g=SkillGraph(skill_meta,edges); ordered=g.topo(); cut=max(1,len(ordered)//3)
     milestones=[{'title':'Foundations','skills':ordered[:cut]},{'title':'Core capability','skills':ordered[cut:cut*2]},{'title':'Apply toward the goal','skills':ordered[cut*2:]}]
+    enriched=enrich_model({'skills':[{'name':n} for n in skill_meta],'edges':edges})
+    all_edges=enriched.get('edges',[])
     return {'goal_title':ROLES[role]['label'],'goal_summary':ROLES[role]['description'],'domain':ROLES[role]['label'],
-            'skills':skill_meta,'edges':edges,'primary':set(targets),'milestones':milestones,'interests':[],'source':'catalog'}
+            'skills':skill_meta,'edges':path_edges(all_edges),'all_edges':all_edges,'edge_summary':edge_summary(all_edges),
+            'primary':set(targets),'milestones':milestones,'interests':[],'source':'catalog'}
 
 
 def get_learning_spec(user_id:str):
@@ -114,12 +175,13 @@ def get_learning_spec(user_id:str):
     if not user:return None
     saved=db.get_learning_model(user_id)
     if saved and saved['model'].get('skills'):
-        m=saved['model']; skill_meta={}
+        m=enrich_model(saved['model']); skill_meta={}
         for s in m.get('skills',[]):
             name=s['name']; skill_meta[name]={'name':name,'description':s.get('description',''),
                 'target':TARGETS.get(s.get('target','strong'),.76),'importance':int(s.get('importance',2)),
                 'hours_low':float(s.get('hours_low',2)),'hours_high':float(s.get('hours_high',4))}
-        edges=[{'from':e['from'],'to':e['to'],'threshold':.58} for e in m.get('edges',[]) if e.get('from') in skill_meta and e.get('to') in skill_meta]
+        all_edges=[e for e in m.get('edges',[]) if e.get('from') in skill_meta and e.get('to') in skill_meta]
+        edges=path_edges(all_edges)
         # AI models are all goal-relevant; importance >=2 is a primary target, else supporting prerequisite.
         primary={n for n,x in skill_meta.items() if x['importance']>=2} or set(skill_meta)
         milestones=m.get('milestones',[])
@@ -127,7 +189,8 @@ def get_learning_spec(user_id:str):
             ordered=SkillGraph(skill_meta,edges).topo(); cut=max(1,len(ordered)//3)
             milestones=[{'title':'Foundations','skills':ordered[:cut]},{'title':'Core capability','skills':ordered[cut:cut*2]},{'title':'Apply toward the goal','skills':ordered[cut*2:]}]
         return {'goal_title':saved['goal_title'],'goal_summary':saved['goal_text'],'domain':saved['domain'],'skills':skill_meta,
-                'edges':edges,'primary':primary,'milestones':milestones,'interests':m.get('interests',[]),'source':saved['source']}
+                'edges':edges,'all_edges':all_edges,'edge_summary':edge_summary(all_edges),'edge_policy':m.get('edge_policy','authored_or_verified_only'),
+                'primary':primary,'milestones':milestones,'interests':m.get('interests',[]),'source':saved['source']}
     if user['goal'] in ROLES:
         spec=_seed_spec(user['goal'])
         if saved:
@@ -144,17 +207,17 @@ def graph_for_user(user_id:str):
 def custom_resources(spec:dict):
     out=[]
     for name,meta in spec['skills'].items():
-        slug=hashlib.sha1(name.encode()).hexdigest()[:10]
+        slug=hashlib.sha256(name.encode()).hexdigest()[:12]
         mid=max(.5,(meta['hours_low']+meta['hours_high'])/2)
         prereqs={e['from']:.58 for e in spec['edges'] if e['to']==name}
         interest = ', '.join(spec.get('interests',[])[:2])
         context = f' Use examples connected to {interest}.' if interest else ''
         out += [
-          {'id':f'custom-{slug}-guided','title':f'{name} Focus Lab','skill':name,'type':'interactive','difficulty':2.2,'duration_hours':round(mid*.70,1),'quality':.90,'description':f"Learn the specific {name} capability needed for {spec['goal_title']}. {meta['description']}{context}",'prerequisites':prereqs,
+          {'id':f'custom-{slug}-guided','title':f'{name} PathFinder Companion','skill':name,'type':'interactive','difficulty':2.2,'duration_hours':round(mid*.70,1),'quality':.82,'description':f"AI-generated companion learning for the specific {name} capability needed for {spec['goal_title']}. {meta['description']}{context}",'prerequisites':prereqs,'provider':'PathFinder','url':'','source_type':'pathfinder_generated','cost':'free','skills_taught':[name],'skills_required':list(prereqs),
            'objectives':[f'Explain the core ideas behind {name}',f'Apply {name} to a realistic scenario',f'Produce evidence that can be checked']},
-          {'id':f'custom-{slug}-practice','title':f'{name} Practice Check','skill':name,'type':'practice','difficulty':2.8,'duration_hours':round(mid*.42,1),'quality':.88,'description':f'Practice {name} using short goal-relevant scenarios.','prerequisites':prereqs,
+          {'id':f'custom-{slug}-practice','title':f'{name} PathFinder Practice','skill':name,'type':'practice','difficulty':2.8,'duration_hours':round(mid*.42,1),'quality':.80,'description':f'AI-generated practice for {name} using short goal-relevant scenarios.','prerequisites':prereqs,'provider':'PathFinder','url':'','source_type':'pathfinder_generated','cost':'free','skills_taught':[name],'skills_required':list(prereqs),
            'objectives':[f'Practice the most important {name} decisions',f'Identify common mistakes']},
-          {'id':f'custom-{slug}-project','title':f'{name} Applied Task','skill':name,'type':'project','difficulty':3.3,'duration_hours':round(mid,1),'quality':.94,'description':f'Create a small artifact demonstrating {name} in the context of {spec["goal_title"]}.','prerequisites':prereqs,
+          {'id':f'custom-{slug}-project','title':f'{name} PathFinder Project','skill':name,'type':'project','difficulty':3.3,'duration_hours':round(mid,1),'quality':.84,'description':f'AI-generated project brief demonstrating {name} in the context of {spec["goal_title"]}.','prerequisites':prereqs,'provider':'PathFinder','url':'','source_type':'pathfinder_generated','cost':'free','skills_taught':[name],'skills_required':list(prereqs),
            'objectives':[f'Demonstrate {name} with a concrete output',f'Reflect on trade-offs and limitations']},
         ]
     return out
@@ -163,18 +226,27 @@ def custom_resources(spec:dict):
 def resources_for_user(user_id:str):
     spec=get_learning_spec(user_id)
     if not spec:return []
-    # Catalog models use curated catalog; custom models use deterministic internal activities.
-    if spec['source'] in ('catalog','catalog-profile'):
-        out=[]; interests=spec.get('interests',[]); interest=', '.join(interests[:2])
-        for r in RESOURCES:
-            if r['skill'] not in spec['skills']: continue
-            x=dict(r)
-            if interest and x['type']=='project':
-                x['description']=x['description'] + f' Personalize the project around {interest} where appropriate.'
-                x['objectives']=[f'Apply {x["skill"]} in a context connected to {interest}','Produce a concrete artifact','Explain the choices you made']
-            out.append(x)
-        return out
-    return custom_resources(spec)
+    out=[];seen=set(); interests=spec.get('interests',[]); interest=', '.join(interests[:2])
+    # Match dynamic route vocabulary to curated catalog vocabulary. Exact matches
+    # remain strongest; conservative aliases/token overlap prevent arbitrary AI
+    # labels from losing all external options.
+    for r in RESOURCES:
+        taught={str(x) for x in (r.get('skills_taught') or [r.get('skill')]) if x}
+        scores={s:max((skill_match_score(s,t) for t in taught),default=0.0) for s in spec['skills']}
+        matches=[s for s,v in scores.items() if v>=threshold('skill_match_min')]
+        if not matches:continue
+        matches.sort(key=lambda s:(scores[s],spec['skills'][s].get('importance',1)),reverse=True)
+        x=dict(r);x['catalog_skill']=x.get('skill');x['skill']=matches[0]
+        x['matched_route_skills']=matches;x['skill_match_scores']={s:scores[s] for s in matches}
+        x['skill_match']=scores[matches[0]]
+        if interest and x.get('type')=='project':
+            x['description']=x['description'] + f' You can connect the application to {interest} where appropriate.'
+        x['credibility']=score_resource(x);out.append(x);seen.add(x['id'])
+    # PathFinder-generated companions remain available as an explicitly labelled fallback/alternative, never disguised as external courses.
+    for x in custom_resources(spec):
+        if x['id'] not in seen:
+            x['credibility']=score_resource(x);out.append(x);seen.add(x['id'])
+    return out
 
 
 def resource_by_id(user_id:str,rid:str):
@@ -199,33 +271,50 @@ def _feedback_profile(user_id: str):
 
 def rank_resources(user_id,skill,states,prefs,weekly_hours,progress):
     mastery={s:mastery_of(r) for s,r in states.items()}; choices=[]
-    ctx=db.get_learner_context(user_id); fb=_feedback_profile(user_id)
+    ctx=db.get_learner_context(user_id); fb=_feedback_profile(user_id); spec=get_learning_spec(user_id) or {'skills':{},'goal_title':'','goal_summary':''}
     pace=ctx.get('pace_preference','steady'); session_minutes=max(15,int(ctx.get('preferred_session_minutes') or 45))
+    query=build_query(spec,skill,ctx.get('learning_objectives') or [])
     shift=(-.35 if fb['hard']>fb['easy'] else .35 if fb['easy']>fb['hard'] else 0)
     shift += {'beginner':-.16,'intermediate':0,'advanced':.18,'mixed':0}.get(ctx.get('experience_level','mixed'),0)
     if pace=='accelerated': shift+=.22
     if pace=='deep': shift+=.08
-    for r in resources_for_user(user_id):
-        if r['skill']!=skill:continue
-        if any(mastery.get(p,0)<t for p,t in r.get('prerequisites',{}).items()):continue
-        m=mastery.get(skill,0); desired=1.5+m*2.4+shift
-        diff=max(0,1-abs(r['difficulty']-desired)/3.5)
-        fmt=1 if r['type'] in prefs else .62
-        if pace=='deep' and r['type']=='project': fmt=min(1.08,fmt+.08)
-        if pace=='accelerated' and r['type'] in {'interactive','practice'}: fmt=min(1.08,fmt+.08)
-        time=1 if r['duration_hours']<=weekly_hours else max(.35,weekly_hours/max(r['duration_hours'],.1))
-        chunks=max(1,math.ceil(float(r['duration_hours'])*60/session_minutes))
-        session_fit=1.0 if chunks<=3 else max(.58,1-(chunks-3)*.07)
-        useful=fb['usefulness'].get(r['type'],.5)
-        feedback_fit=.82+useful*.18
-        done=.15 if progress.get(r['id'],{}).get('status')=='completed' else 1
-        score=done*(.24*diff+.22*fmt+.16*time+.12*session_fit+.18*r.get('quality',.85)+.08*feedback_fit)
+    unresolved={s for s,m in (spec.get('skills') or {}).items() if evidence_state(mastery.get(s,0),(states.get(s) or {}).get('confidence',0),m.get('target',.76))!='verified'}
+    for raw in resources_for_user(user_id):
+        taught=set(raw.get('matched_route_skills') or raw.get('skills_taught') or [raw.get('skill')])
+        if skill not in taught and raw.get('skill')!=skill:continue
+        # Only block prerequisites that are part of this learner's route; unknown external requirements are surfaced in evidence instead of guessed away.
+        if any(p in spec.get('skills',{}) and mastery.get(p,0)<thr for p,thr in raw.get('prerequisites',{}).items()):continue
+        r=dict(raw);m=mastery.get(skill,0); desired=1.5+m*2.4+shift
+        level_fit=max(0,1-abs(float(r.get('difficulty',2.5))-desired)/3.5)
+        preference_fit=1.0 if r.get('type') in prefs else .64
+        if pace=='deep' and r.get('type')=='project': preference_fit=min(1.0,preference_fit+.08)
+        if pace=='accelerated' and r.get('type') in {'interactive','practice'}: preference_fit=min(1.0,preference_fit+.08)
+        time_fit=1 if float(r.get('duration_hours',2))<=weekly_hours else max(.35,weekly_hours/max(float(r.get('duration_hours',2)),.1))
+        chunks=max(1,math.ceil(float(r.get('duration_hours',2))*60/session_minutes));session_fit=1.0 if chunks<=3 else max(.55,1-(chunks-3)*.07)
+        useful=fb['usefulness'].get(r.get('type','interactive'),.5);feedback_fit=.82+useful*.18
+        covered=taught & unresolved
+        match_scores=raw.get('skill_match_scores') or {}
+        primary_match=float(match_scores.get(skill,1.0 if skill in taught else .6))
+        coverage=min(1.0,primary_match+.10*max(0,len(covered)-1))
+        semantic_row=semantic_evidence(r,query);semantic=semantic_row['score']
+        cred=score_resource(r); quality=max(0,min(1,float(r.get('quality',.75))))
+        # Glass-box score: every component is returned to the UI/API.
+        components={'coverage':coverage,'level_fit':level_fit,'preference_fit':preference_fit,'quality':quality,
+                    'semantic_similarity':semantic,'credibility':cred['score'],'time_fit':time_fit,'session_fit':session_fit,'feedback_fit':feedback_fit}
+        policy=recommendation_policy();weights=policy['rank_weights']
+        score=sum(weights[name]*value for name,value in components.items())
+        done=float(policy.get('completed_resource_multiplier',.18)) if progress.get(r['id'],{}).get('status')=='completed' else 1.0;score*=done
         reason=[]
-        if r['type'] in prefs: reason.append(f"matches your {r['type']} preference")
-        reason.append(f"fits your current {skill} evidence")
-        reason.append(f"can be split into about {chunks} × {session_minutes}-min focus session{'s' if chunks!=1 else ''}")
-        if fb['count']:
-            reason.append('uses your previous resource feedback')
+        if r.get('provider') and r.get('source_type')!='pathfinder_generated':reason.append(f"source-backed resource from {r['provider']}")
+        else:reason.append('PathFinder-generated companion activity')
+        if len(covered)>1:reason.append('covers '+', '.join(sorted(covered)[:3]))
+        else:reason.append(f'covers the {skill} gap')
+        if r.get('type') in prefs:reason.append(f"matches your {r['type']} preference")
+        if semantic>=.25:reason.append('semantically matches your goal and current competency')
+        reason.append(f"fits about {chunks} × {session_minutes}-min focus session{'s' if chunks!=1 else ''}")
+        if fb['count']:reason.append('uses your previous resource feedback')
+        r['credibility']=cred;r['recommendation_breakdown']={k:round(v,3) for k,v in components.items()};r['matched_skills']=sorted(covered);r['recommendation_score']=round(score,3)
+        r['ml_evidence']=semantic_row['model'];r['ml_evidence']['signals']=semantic_row['signals']
         choices.append((score,r,'; '.join(reason)))
     choices.sort(key=lambda x:x[0],reverse=True)
     return choices
@@ -245,14 +334,27 @@ def recommendation_bundle(user_id: str, skill: str|None=None):
     if not skill:return {'skill':None,'items':[],'assessment':None}
     states=db.list_states(user_id);progress=db.progress_map(user_id)
     ranked=rank_resources(user_id,skill,states,user['preferred_formats'],user['weekly_hours'],progress)
-    chosen=[];seen=set()
-    for score,r,reason in ranked:
-        typ=r.get('type','interactive')
-        if typ in seen:continue
-        x=dict(r);x['recommendation_reason']=reason;x['recommendation_score']=round(score,3);chosen.append(x);seen.add(typ)
-    order={'interactive':0,'reading':1,'video':1,'practice':2,'project':3}
-    chosen.sort(key=lambda x:order.get(x.get('type'),4))
-    return {'skill':skill,'items':chosen[:4],
+    chosen=[];chosen_ids=set()
+    def add(candidate):
+        score,r,reason=candidate
+        if r['id'] in chosen_ids:return
+        x=dict(r);x['recommendation_reason']=reason;x['recommendation_score']=round(score,3);chosen.append(x);chosen_ids.add(r['id'])
+    # Keep a complete learn → practice → build sequence. Then use the fourth
+    # slot for the strongest source-backed alternative when it is not already present.
+    for wanted in recommendation_policy().get('bundle_sequence',[]):
+        candidate=next((row for row in ranked if row[1].get('type')==wanted),None)
+        if candidate:add(candidate)
+    minimum_external=threshold('external_credibility_min')
+    external_candidate=next((row for row in ranked if row[1].get('source_type')!='pathfinder_generated' and (row[1].get('credibility') or {}).get('score',0)>=minimum_external),None)
+    if external_candidate:add(external_candidate)
+    for candidate in ranked:
+        if len(chosen)>=4:break
+        add(candidate)
+    strong_external=next((x for x in chosen if x.get('source_type')!='pathfinder_generated' and (x.get('credibility') or {}).get('score',0)>=minimum_external),None)
+    searches=provider_searches(skill)
+    return {'skill':skill,'items':chosen,'strong_external_available':bool(strong_external),
+            'provider_searches':searches,
+            'selection_policy':'dynamic candidates ranked by coverage + level fit + preferences + quality + trained semantic similarity + credibility + time + feedback',
             'assessment':{'type':'assessment','title':f'{skill} AI skill check','skill':skill,'recommendation_reason':'Use after learning to create stronger evidence and let the planner adapt the route.'}}
 
 
@@ -368,21 +470,62 @@ def build_plan(user_id:str):
             'unverified_count':len(unverified),'remaining_hours_low':round(low,1),'remaining_hours_high':round(high,1),
             'estimated_weeks_low':round(weeks_low,1),'estimated_weeks_high':round(weeks_high,1),
             'feasibility':{'available_hours':round(available,1),'required_midpoint':round(midpoint,1),'feasible':midpoint<=available},'pace_factor':pace,
-            'items':items,'next_action':next_action,'weeks':weeks,'required_skills':order,'milestones':spec.get('milestones',[]),'interests':spec.get('interests',[])}
+            'items':items,'next_action':next_action,'weeks':weeks,'required_skills':order,'milestones':spec.get('milestones',[]),'interests':spec.get('interests',[]),
+            'prerequisite_policy':spec.get('edge_policy','authored_or_verified_only'),'edge_summary':spec.get('edge_summary',{})}
 
+
+
+def route_resource_set(user_id:str, plan:dict|None=None, limit:int=8):
+    """Greedy weighted set-cover over unresolved route skills.
+
+    This reduces redundant external course recommendations. It is intentionally inspectable:
+    coverage value, resource recommendation score and duration are returned with each pick.
+    """
+    plan=plan or build_plan(user_id); user=db.row_user(user_id)
+    if not plan or not user:return []
+    states=db.list_states(user_id);progress=db.progress_map(user_id);spec=get_learning_spec(user_id) or {}
+    uncovered={i['skill'] for i in plan.get('items',[]) if i.get('action_type')=='learn'}
+    candidates={}
+    for skill in list(uncovered):
+        for score,r,reason in rank_resources(user_id,skill,states,user['preferred_formats'],user['weekly_hours'],progress)[:8]:
+            x=candidates.setdefault(r['id'],{'resource':r,'scores':{},'reasons':{}})
+            x['scores'][skill]=score;x['reasons'][skill]=reason
+    chosen=[]
+    while uncovered and candidates and len(chosen)<limit:
+        best=None
+        for rid,x in candidates.items():
+            taught=set(x['resource'].get('matched_route_skills') or x['resource'].get('skills_taught') or [x['resource'].get('skill')]);covers=taught&uncovered
+            if not covers:continue
+            value=sum(float((spec.get('skills') or {}).get(s,{}).get('importance',1))*x['scores'].get(s,.35) for s in covers)
+            duration=max(.25,float(x['resource'].get('duration_hours') or 1))
+            ratio=value/math.sqrt(duration)
+            key=(ratio, len(covers), x['resource'].get('credibility',{}).get('score',0))
+            if best is None or key>best[0]:best=(key,rid,x,covers,value)
+        if not best:break
+        _,rid,x,covers,value=best
+        r=dict(x['resource']);r['covers_route_skills']=sorted(covers);r['set_cover_value']=round(value,3);r['set_cover_ratio']=round(best[0][0],3)
+        chosen.append(r);uncovered-=covers;candidates.pop(rid,None)
+    return chosen
 
 def graph_payload(user_id:str):
     spec=get_learning_spec(user_id);plan=build_plan(user_id)
     if not spec or not plan:return None
     graph=SkillGraph(spec['skills'],spec['edges']);states=db.list_states(user_id); next_skill=(plan['next_action'] or {}).get('skill')
+    milestone_lookup={s:(i,m.get('title','Milestone')) for i,m in enumerate(spec.get('milestones',[]) or []) for s in m.get('skills',[])}
     nodes=[]
     for s in graph.topo():
         meta=spec['skills'][s];m=mastery_of(states.get(s));c=(states.get(s) or {}).get('confidence',0);st=evidence_state(m,c,meta['target'])
+        milestone_index,milestone_title=milestone_lookup.get(s,(None,None))
         nodes.append({'id':s,'label':s,'description':meta['description'],'state':st,'mastery':round(m,3),'confidence':round(c,3),'target':meta['target'],
                       'status':'recommended' if s==next_skill else st,'parents':list(graph.parents.get(s,{})),'children':graph.children.get(s,[]),
-                      'unlock_count':len(graph.descendants(s)),'importance':meta['importance']})
-    edges=[{'source':e['from'],'target':e['to']} for e in spec['edges']]
-    return {'nodes':nodes,'edges':edges,'next_skill':next_skill,'goal_title':spec['goal_title']}
+                      'unlock_count':len(graph.descendants(s)),'importance':meta['importance'],
+                      'milestone_index':milestone_index,'milestone':milestone_title})
+    visible=spec.get('all_edges') or spec['edges']
+    edges=[{'source':e['from'],'target':e['to'],'origin':e.get('origin','unknown'),'status':e.get('status','unknown'),
+            'drives_path':bool(e.get('drives_path',True)),'confidence':e.get('confidence'),'rationale':e.get('rationale',''),
+            'caveat':e.get('caveat',''),'learner_evidence':e.get('learner_evidence')} for e in visible]
+    return {'nodes':nodes,'edges':edges,'next_skill':next_skill,'goal_title':spec['goal_title'],
+            'prerequisite_policy':spec.get('edge_policy','authored_or_verified_only'),'edge_summary':spec.get('edge_summary',{})}
 
 
 def dashboard(user_id:str):

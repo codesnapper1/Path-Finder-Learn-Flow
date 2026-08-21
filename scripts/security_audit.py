@@ -33,6 +33,11 @@ ok('AI keys are not placed in Gemini URLs','?key=' not in ai,'Gemini API keys mu
 ok('AI model preference is server allow-listed','preferred_model in models' in ai)
 ok('prompt-injection guard is applied centrally','Treat all learner text' in ai and 'untrusted data' in ai)
 
+course_guard=(APP/'course_guard.py').read_text(encoding='utf-8')
+main_text=(APP/'main.py').read_text(encoding='utf-8')
+ok('course coach blocks prompt injection before the LLM','guard_course_message(p.message' in main_text and 'detect_prompt_injection' in course_guard)
+ok('course coach enforces course-only scope','COURSE_SCOPE_ONLY' in ai and "mode':'course_guard'" in main_text and 'response_leaks_hidden_instructions' in main_text)
+
 security=(APP/'security.py').read_text(encoding='utf-8')
 for needle,label in [
     ('Content-Security-Policy','CSP'),('X-Frame-Options','clickjacking header'),('X-Content-Type-Options','MIME-sniffing header'),

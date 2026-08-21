@@ -370,6 +370,31 @@ def clear_user(user_id: str):
             db[name].delete_many({"user_id": user_id})
         return
     with conn() as c:
+        # A prior interrupted local process can leave a WAL-backed SQLite index
+        # inconsistent even while table scans still succeed. Repair the primary
+        # skill index before a reset instead of silently leaving stale evidence.
+        existing_skill_rows=c.execute("SELECT COUNT(*) FROM skill_state NOT INDEXED WHERE user_id=?",(user_id,)).fetchone()[0]
+        indexed_skill_rows=c.execute("SELECT COUNT(*) FROM skill_state WHERE user_id=?",(user_id,)).fetchone()[0]
+        if existing_skill_rows!=indexed_skill_rows:
+            c.execute("REINDEX sqlite_autoindex_skill_state_1")
+        assessment_ids=[r[0] for r in c.execute("SELECT session_id FROM sessions WHERE user_id=?",(user_id,)).fetchall()]
+        learning_ids=[r[0] for r in c.execute("SELECT session_id FROM learning_sessions WHERE user_id=?",(user_id,)).fetchall()]
+        if assessment_ids:
+            c.executemany("DELETE FROM session_answers WHERE session_id=?",[(x,) for x in assessment_ids])
+        if learning_ids:
+            c.executemany("DELETE FROM learning_step_attempts WHERE session_id=?",[(x,) for x in learning_ids])
+        c.execute("DELETE FROM skill_state WHERE user_id=?",(user_id,))
+        c.execute("DELETE FROM resource_progress WHERE user_id=?",(user_id,))
+        c.execute("DELETE FROM activity WHERE user_id=?",(user_id,))
+        c.execute("DELETE FROM sessions WHERE user_id=?",(user_id,))
+        c.execute("DELETE FROM learning_models WHERE user_id=?",(user_id,))
+        c.execute("DELETE FROM generated_questions WHERE user_id=?",(user_id,))
+        c.execute("DELETE FROM ai_events WHERE user_id=?",(user_id,))
+        c.execute("DELETE FROM feedback WHERE user_id=?",(user_id,))
+        c.execute("DELETE FROM learner_context WHERE user_id=?",(user_id,))
+        c.execute("DELETE FROM career_profiles WHERE user_id=?",(user_id,))
+        c.execute("DELETE FROM learning_content WHERE user_id=?",(user_id,))
+        c.execute("DELETE FROM learning_sessions WHERE user_id=?",(user_id,))
         c.execute("DELETE FROM users WHERE user_id=?", (user_id,))
 
 

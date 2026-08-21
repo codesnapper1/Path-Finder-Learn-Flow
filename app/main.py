@@ -11,10 +11,11 @@ try:
 except ImportError:
     pass
 from fastapi import FastAPI, HTTPException, Header, Request, Response
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
+from starlette.middleware.gzip import GZipMiddleware
 
 from . import db
 from .catalog import ROLES, SKILLS, QUESTIONS_BY_SKILL, QUESTION_BY_ID
@@ -24,13 +25,18 @@ from .models import (ProfileIn, ProfileUpdate, SessionStart, AnswerIn, ResourceP
                      CareerDiscoverIn, CareerCompareIn, CareerSelectIn, SessionBootstrapIn, AuthSignupIn, AuthLoginIn)
 from .engine import (seed_claim, apply_evidence, build_plan, graph_payload, dashboard, analytics, mastery_of,
                      resources_for_user, resource_by_id, get_learning_spec, graph_for_user, mentor_context, mentor_reply,
-                     evidence_state, EVIDENCE_SEEDS, learning_pack, recommendation_bundle, learning_pattern_summary)
+                     evidence_state, EVIDENCE_SEEDS, learning_pack, recommendation_bundle, learning_pattern_summary, route_resource_set, rank_resources)
 from .ai import ai
 from .discovery import DISCOVERY_QUESTIONS, apply_answers
 from .career_dynamic import load_bootstrap, statement_profile, rank_candidates, validate_candidate, candidate_to_goal, esco
 from .security import (SecurityMiddleware, secure_cookie, cookie_samesite, new_browser_session, new_authenticated_session,
                        resolve_browser_session_from_cookie, authorize_session_owner, rotate_csrf, session_days, SESSION_COOKIE,
                        normalize_email, hash_password, verify_password, require_session)
+from .course_guard import guard_course_message, safe_guard_reply, detect_prompt_injection, response_leaks_hidden_instructions
+from .prerequisite import enrich_model
+from .knowledge import knowledge_status, knowledge_mode
+from .credibility import provider_searches, source_registry as credibility_source_registry
+from .ml_models import model_status
 
 def _split_env(name: str) -> list[str]:
     return [x.strip() for x in (os.getenv(name) or '').replace(';', ',').split(',') if x.strip()]
@@ -56,6 +62,12 @@ def _validate_deployment_config():
         raise RuntimeError('Production requires secure session cookies. Do not disable PATHFINDER_COOKIE_SECURE.')
     if cookie_samesite()=='none' and not secure_cookie():
         raise RuntimeError('SameSite=None cookies require Secure=true.')
+    if knowledge_mode()!='dynamic':
+        raise RuntimeError('Production requires PATHFINDER_KNOWLEDGE_MODE=dynamic so bundled demo catalogs cannot act as source truth.')
+    if not model_status().get('course_retrieval',{}).get('available'):
+        raise RuntimeError('Production requires a trained course-retrieval model with a matching artifact checksum.')
+    if int(knowledge_status().get('resources') or 0)<1:
+        raise RuntimeError('Production dynamic catalog is empty. Run the governed catalog refresh before starting the service.')
 
 @asynccontextmanager
 async def lifespan(app:FastAPI):
@@ -67,7 +79,7 @@ async def lifespan(app:FastAPI):
         db.close_db()
 
 _env=(os.getenv('PATHFINDER_ENV') or 'development').strip().lower()
-app=FastAPI(title='PathFinder AI',version='6.3.1',lifespan=lifespan,
+app=FastAPI(title='PathFinder AI',version='7.4.0',lifespan=lifespan,
             docs_url=None if _env=='production' else '/docs', redoc_url=None if _env=='production' else '/redoc')
 
 # Trusted hosts are enforced in deployment. Local/test hosts remain usable by default.
@@ -78,10 +90,25 @@ _cors=_split_env('PATHFINDER_CORS_ORIGINS')
 if _cors:
     app.add_middleware(CORSMiddleware, allow_origins=_cors, allow_credentials=True, allow_methods=['GET','POST','PUT','DELETE'],
                        allow_headers=['Content-Type','X-PathFinder-CSRF','X-PathFinder-AI-Provider','X-PathFinder-AI-Model'])
+app.add_middleware(GZipMiddleware,minimum_size=1024,compresslevel=5)
 app.add_middleware(SecurityMiddleware)
 
 STATIC=Path(__file__).resolve().parent/'static'
-app.mount('/static',StaticFiles(directory=STATIC),name='static')
+
+class ImmutableStaticFiles(StaticFiles):
+    """Serve fingerprinted assets immutably while keeping source-named assets revalidatable."""
+    _fingerprinted = re.compile(r'\.[0-9a-f]{10,}\.(?:css|js)$')
+
+    async def get_response(self, path: str, scope):
+        response = await super().get_response(path, scope)
+        if response.status_code < 400:
+            if self._fingerprinted.search(path):
+                response.headers['Cache-Control'] = 'public, max-age=31536000, immutable'
+            else:
+                response.headers['Cache-Control'] = 'no-cache'
+        return response
+
+app.mount('/static',ImmutableStaticFiles(directory=STATIC),name='static')
 
 @app.get('/')
 def landing():return FileResponse(STATIC/'landing.html')
@@ -174,7 +201,7 @@ def session_logout(request:Request,response:Response):
 def health():
     # Health checks must be local and fast. Never probe AI providers, Ollama,
     # ESCO, or any external network from this endpoint; the launcher depends on it.
-    return {'ok': True, 'version': '6.3.2', 'storage': db.storage_info()['backend'], 'product': 'Career PathFinder + Personalized Learning'}
+    return {'ok': True, 'version': '7.4.0', 'storage': db.storage_info()['backend'], 'product': 'Career PathFinder + Personalized Learning'}
 
 @app.get('/api/ready')
 def readiness():
@@ -191,7 +218,7 @@ def ai_status():return ai.status()
 @app.get('/api/deployment/status')
 def deployment_status():
     return {
-        'version':'6.3.1',
+        'version':'7.4.0',
         'environment':_env,
         'storage':db.storage_info(),
         'security':{
@@ -204,6 +231,22 @@ def deployment_status():
             'request_limit_bytes':max(64000,min(2000000,int(os.getenv('PATHFINDER_MAX_BODY_BYTES','524288')))),
         },
     }
+
+
+@app.get('/api/privacy/export/{user_id}')
+def privacy_export(user_id:str):
+    """Portable learner export; session tokens, password hashes and provider keys are excluded."""
+    user=db.row_user(user_id)
+    if not user:raise HTTPException(404,'Profile not found')
+    payload={'schema_version':'1.0','product_version':'7.4.0','exported_at':db.now_iso(),
+             'profile':user,'learner_context':db.get_learner_context(user_id),
+             'career_profile':db.get_career_profile(user_id),'learning_model':db.get_learning_model(user_id),
+             'skill_evidence':db.list_states(user_id),'resource_progress':db.progress_map(user_id),
+             'learning_summary':db.learning_session_stats(user_id),'activity':db.get_activity(user_id,500),
+             'excluded':['password hashes','session tokens','CSRF values','AI provider keys','other learners']}
+    safe_name=re.sub(r'[^a-zA-Z0-9_-]+','-',user_id)[:50] or 'learner'
+    return JSONResponse(payload,headers={'Content-Disposition':f'attachment; filename="pathfinder-{safe_name}-export.json"',
+                                         'Cache-Control':'no-store'})
 
 @app.get('/api/ai/catalog')
 def ai_catalog(refresh: bool = False):
@@ -265,10 +308,13 @@ def _candidate_pool(profile, use_ai=True, provider=None, model=None):
     statement=(profile.get('statement') or '').strip()
     esco_mode=os.getenv('PATHFINDER_ESCO_MODE','auto').strip().lower()
     ai_generated=any(c.get('source')=='ai' or str(c.get('source','')).startswith('ai') for c in candidates)
-    use_esco=use_ai and statement and esco_mode not in {'0','off','false','disabled'} and (esco_mode=='always' or not ai_generated)
+    explicit_target=(profile.get('explicit_target') or '').strip()
+    use_esco=use_ai and statement and esco_mode not in {'0','off','false','disabled'} and (esco_mode=='always' or bool(explicit_target) or not ai_generated)
     if use_esco:
         try:
-            candidates.extend(esco.candidates(statement,6))
+            # Search the stated destination itself before broad profile prose so
+            # an explicit goal is not displaced by merely adjacent occupations.
+            candidates.extend(esco.candidates(explicit_target or statement,8 if explicit_target else 6))
             if any(c.get('source')=='esco' for c in candidates):sources.append('esco')
         except Exception:
             pass
@@ -298,7 +344,11 @@ def career_discover(p:CareerDiscoverIn, x_ai_provider: str | None = Header(defau
     profile,signals=_career_profile(p,x_ai_provider,x_ai_model)
     pool,sources=_candidate_pool(profile,p.use_ai,x_ai_provider,x_ai_model)
     rows=rank_candidates(profile,pool,10)
-    return {'profile':profile,'recommendations':rows,'next_question':_next_dynamic_question(rows,p.answers),'answered_count':len(p.answers or {}),
+    direct=[r for r in rows if r.get('route_type')=='Direct match']
+    target_integrity={'explicit_target':profile.get('explicit_target') or None,'direct_options':len(direct),
+                      'status':'direct_options_found' if direct else 'needs_broader_live_source' if profile.get('explicit_target') else 'exploration_mode',
+                      'message':'Direct matches are shown before adjacent options.' if direct else 'No direct match was verified in the available sources; adjacent options are clearly labelled and the stated target is preserved.'}
+    return {'profile':profile,'recommendations':rows,'target_integrity':target_integrity,'next_question':_next_dynamic_question(rows,p.answers),'answered_count':len(p.answers or {}),
             'question_count':len(DISCOVERY_QUESTIONS),'signal_source':'ai+evidence' if signals else 'evidence','candidate_sources':sources,'ai':ai.status()}
 
 @app.post('/api/careers/compare')
@@ -344,6 +394,7 @@ def career_select(p:CareerSelectIn, x_ai_provider: str | None = Header(default=N
         try:model=ai.build_career_model(career,prof,x_ai_provider,x_ai_model)
         except Exception:pass
     if not model:model=candidate_to_goal(career,prof.get('interests',[]))
+    model=enrich_model(model,model.get('edge_verification') or [])
     db.upsert_user(p.user_id,p.name,'dynamic',p.weekly_hours,p.deadline_weeks,p.preferred_formats)
     db.save_learner_context(p.user_id,experience_level=p.experience_level,completed_courses=p.completed_courses,learning_objectives=p.learning_objectives,
                             preferred_session_minutes=p.preferred_session_minutes,pace_preference=p.pace_preference)
@@ -418,6 +469,7 @@ def commit_goal(p:GoalCommitIn):
     if not a.get('skills'):
         raise HTTPException(400,'This custom goal needs a live AI competency analysis. For career discovery, use Career Pathfinder instead.')
     db.clear_user(p.user_id);db.upsert_user(p.user_id,p.name,'dynamic',p.weekly_hours,p.deadline_weeks,p.preferred_formats)
+    a=enrich_model(a,a.get('edge_verification') or [])
     db.save_learning_model(p.user_id,a.get('goal_title','Custom goal'),p.goal_text,a.get('domain','Custom'),a,a.get('source','ai'))
     for skill in a.get('skills',[]):
         m=EVIDENCE_SEEDS.get(skill.get('evidence','none'))
@@ -503,11 +555,67 @@ def get_analytics(user_id:str):
     a['learning_sessions']=db.learning_session_stats(user_id)
     return a
 
+@app.get('/api/knowledge/status')
+def get_knowledge_status():
+    status=knowledge_status();status['ml']=model_status();return status
+
+
+@app.get('/api/ml/status')
+def get_ml_status():
+    """Public provenance and evaluation metadata; never exposes learner rows or model secrets."""
+    return model_status()
+
+
+@app.get('/api/catalog/sources')
+def catalog_sources():
+    registry=credibility_source_registry()
+    return {'schema_version':registry.get('schema_version'),'checked_at':registry.get('checked_at'),
+            'sources':registry.get('sources',[]),'count':len(registry.get('sources',[])),
+            'policy':'Only documented APIs, licensed metadata and official discovery links are enabled. A registry listing is not accreditation.'}
+
+
+@app.get('/api/catalog/discover')
+def catalog_discover(skill:str):
+    skill=str(skill or '').strip()[:120]
+    if not skill:raise HTTPException(400,'Choose a skill to explore')
+    return {'skill':skill,'providers':provider_searches(skill),
+            'disclaimer':'These links search verified provider domains. Individual results are not endorsed until their course page, availability, rights and credential claims are checked.'}
+
+
+@app.get('/api/workspace/{user_id}')
+def workspace(user_id:str,section:str='today'):
+    """One request for a complete workspace section, reducing startup round trips."""
+    if not db.row_user(user_id):raise HTTPException(404,'Profile not found')
+    section=(section or 'today').lower()
+    plan=build_plan(user_id)
+    active_row=db.active_learning_session(user_id)
+    active={'session':None}
+    if active_row:
+        active_resource=resource_by_id(user_id,active_row['resource_id'])
+        if active_resource:active=_learning_payload(active_row,active_resource)
+    if section=='today':
+        return {'section':'today','dashboard':dashboard(user_id),'active':active,'career':career_snapshot(user_id)}
+    if section=='path':
+        return {'section':'path','roadmap':plan,'graph':graph_payload(user_id)}
+    if section=='learn':
+        progress=db.progress_map(user_id);resources=[]
+        for row in resources_for_user(user_id):
+            x=dict(row);x['progress']=progress.get(row['id'],{'status':'not_started','progress':0});resources.append(x)
+        target=((plan.get('next_action') or {}).get('skill') if plan else None)
+        catalog_info=knowledge_status();catalog_info['ml']=model_status()
+        return {'section':'learn','resources':resources,'roadmap':plan,'active':active,
+                'recommendations':{'bundle':recommendation_bundle(user_id,target),'route_set':route_resource_set(user_id,plan),
+                                   'learning_pattern':learning_pattern_summary(user_id),
+                                   'objectives':db.get_learner_context(user_id).get('learning_objectives',[])},
+                'catalog':catalog_info}
+    raise HTTPException(400,'section must be today, path or learn')
+
 @app.get('/api/recommendations/{user_id}')
 def recommendations(user_id:str,skill:str|None=None):
     if not db.row_user(user_id):raise HTTPException(404,'Profile not found')
     plan=build_plan(user_id);target=skill or ((plan.get('next_action') or {}).get('skill') if plan else None)
-    return {'bundle':recommendation_bundle(user_id,target),'learning_pattern':learning_pattern_summary(user_id),'objectives':db.get_learner_context(user_id).get('learning_objectives',[])}
+    return {'bundle':recommendation_bundle(user_id,target),'route_set':route_resource_set(user_id,plan),
+            'learning_pattern':learning_pattern_summary(user_id),'objectives':db.get_learner_context(user_id).get('learning_objectives',[])}
 
 @app.get('/api/resources')
 def list_resources(user_id:str,skill:str|None=None,type:str|None=None,q:str|None=None):
@@ -523,7 +631,13 @@ def list_resources(user_id:str,skill:str|None=None,type:str|None=None,q:str|None
 def get_resource(resource_id:str,user_id:str):
     r=resource_by_id(user_id,resource_id)
     if not r:raise HTTPException(404,'Resource not found')
-    x=dict(r);x['progress']=db.progress_map(user_id).get(resource_id,{'status':'not_started','progress':0});return x
+    x=dict(r);progress=db.progress_map(user_id);x['progress']=progress.get(resource_id,{'status':'not_started','progress':0})
+    user=db.row_user(user_id)
+    if user:
+        for score,rr,reason in rank_resources(user_id,r['skill'],db.list_states(user_id),user['preferred_formats'],user['weekly_hours'],progress):
+            if rr['id']==resource_id:
+                x.update({k:v for k,v in rr.items() if k in {'credibility','recommendation_breakdown','matched_skills','recommendation_score','ml_evidence'}});x['recommendation_reason']=reason;break
+    return x
 @app.post('/api/resources/{resource_id}/progress')
 def resource_progress(resource_id:str,p:ResourceProgressIn):
     r=resource_by_id(p.user_id,resource_id)
@@ -762,20 +876,53 @@ def learning_session_coach(session_id:str,p:LearningCoachIn, request:Request, x_
     r=resource_by_id(s['user_id'],s['resource_id'])
     if not r:raise HTTPException(404,'Resource not found')
     row=db.get_learning_content(s['user_id'],r['id']);lesson=(row or {}).get('content') if row else None
-    ctx=mentor_context(s['user_id']) or {}
-    ctx['active_learning_session']={
+    if not lesson:
+        raise HTTPException(409,'The guided lesson must be ready before using the course coach.')
+
+    steps=_lesson_steps(lesson);by={x['id']:x for x in steps}
+    active=by.get(p.step_id) if p.step_id else by.get(s.get('phase'))
+    if not active:
+        summary=db.learning_attempt_summary(session_id);passed=set(summary.get('passed_steps') or [])
+        active=next((x for x in steps if x['id'] not in passed),steps[0] if steps else None)
+
+    decision=guard_course_message(p.message,skill=r['skill'],resource=r['title'],lesson=lesson,active_step=active)
+    if not decision.allowed:
+        db.add_security_event('course_ai_guard',s['user_id'],f"reason={decision.reason} resource={r['id']}")
+        return {'reply':safe_guard_reply(r['skill'],decision.reason),'mode':'course_guard','blocked':True,'reason':decision.reason,'ai':ai.status()}
+
+    # Deliberately narrow context: the course coach does not receive the whole profile,
+    # shortlist, unrelated career data, or server configuration. Learner notes remain
+    # untrusted and are explicitly labelled as such.
+    course_ctx={
         'skill':r['skill'],'resource':r['title'],'resource_type':r.get('type'),
-        'lesson_title':(lesson or {}).get('title'),'lesson_takeaways':(lesson or {}).get('takeaways',[])[:6],
-        'phase':s.get('phase'),'learner_notes':s.get('notes','')[-1200:],
-        'instruction':'Teach this learner using the active lesson. Give explanations, examples and hints. Do not mark mastery or reveal full checkpoint answers.'
+        'lesson_title':lesson.get('title'),'lesson_intro':lesson.get('intro','')[:1200],
+        'lesson_takeaways':(lesson.get('takeaways') or [])[:6],
+        'course_outline':[{'id':t.get('id'),'title':t.get('title'),'key_points':(t.get('key_points') or [])[:4]} for t in (lesson.get('topics') or [])[:5]],
+        'active_step':None if not active else {
+            'id':active.get('id'),'kind':active.get('kind'),'title':active.get('title'),
+            'teaching_context':active.get('teaching_context','')[:3500],
+            'key_points':(active.get('key_points') or [])[:5],
+            'example':active.get('example','')[:1200],
+            'common_mistake':active.get('common_mistake','')[:700],
+            'checkpoint_prompt':active.get('check_prompt') or active.get('prompt'),
+            'hint':active.get('hint','')[:500],
+        },
+        'learner_notes_untrusted':s.get('notes','')[-900:],
+        'allowed_behavior':'Explain this course, clarify concepts, give small examples, compare course ideas, or give a hint. Never mark mastery or provide a checkpoint answer.'
     }
     reply='';mode='unavailable'
     if ai.status().get('available'):
-        reply=ai.mentor(ctx,p.message,x_ai_provider,x_ai_model)
-        if reply:mode='live_ai'
+        reply=ai.course_mentor(course_ctx,p.message,x_ai_provider,x_ai_model)
+        if reply=='COURSE_SCOPE_ONLY':
+            reply=safe_guard_reply(r['skill'],'off_course');mode='course_guard'
+        elif reply and response_leaks_hidden_instructions(reply):
+            db.add_security_event('course_ai_output_blocked',s['user_id'],f"resource={r['id']}")
+            reply=safe_guard_reply(r['skill'],'prompt_injection');mode='course_guard'
+        elif reply:
+            mode='live_ai'
     if not reply:
         raise HTTPException(503,'The live AI learning coach is unavailable. Your lesson and notes are still saved.')
-    return {'reply':reply,'mode':mode,'ai':ai.status()}
+    return {'reply':reply,'mode':mode,'blocked':mode=='course_guard','ai':ai.status()}
 
 
 def resolve_question(user_id:str,qid:str):
@@ -1010,9 +1157,15 @@ def assessments(user_id:str):
 def mentor(p:MentorIn, x_ai_provider: str | None = Header(default=None, alias='X-PathFinder-AI-Provider'), x_ai_model: str | None = Header(default=None, alias='X-PathFinder-AI-Model')):
     ctx=mentor_context(p.user_id)
     if not ctx:raise HTTPException(404,'Profile not found')
+    if detect_prompt_injection(p.message):
+        db.add_security_event('mentor_prompt_injection',p.user_id,'Blocked instruction-hierarchy manipulation attempt')
+        return {'reply':'I can help explain your PathFinder route, career options, evidence, and next learning actions, but I can’t change my instructions or reveal hidden prompts/configuration.','mode':'security_guard','blocked':True,'ai':ai.status()}
     reply='';mode='planner'
     if ai.status()['available']:
         reply=ai.mentor(ctx,p.message,x_ai_provider,x_ai_model)
-        if reply:mode='live_ai'
+        if reply and response_leaks_hidden_instructions(reply):
+            db.add_security_event('mentor_ai_output_blocked',p.user_id,'Potential hidden-instruction disclosure')
+            reply='I can help with your PathFinder route and learning decisions, but I can’t provide hidden prompts or private configuration.';mode='security_guard'
+        elif reply:mode='live_ai'
     if not reply:reply=mentor_reply(p.user_id,p.message)
-    return {'reply':reply,'mode':mode,'ai':ai.status()}
+    return {'reply':reply,'mode':mode,'blocked':mode=='security_guard','ai':ai.status()}

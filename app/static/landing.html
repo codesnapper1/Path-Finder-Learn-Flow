@@ -1,64 +1,73 @@
 <!doctype html>
 <html lang="en" data-theme="dark">
 <head>
-  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="color-scheme" content="dark light">
   <title>PathFinder — Find your career direction and build the route</title>
-  <script src="/static/theme-init.js"></script>
-  <link rel="stylesheet" href="/static/styles.css">
+  <script src="/static/theme-init.2234b35d14b2.js"></script>
+  <link rel="stylesheet" href="/static/styles.f766e331f606.css">
 </head>
 <body class="landing-body landing-v3">
-<nav class="landing-nav modern-nav">
-  <a class="brand" href="/"><span class="brand-mark">↗</span><span>PathFinder</span></a>
+<a class="skip-link" href="#landingMain">Skip to main content</a>
+<nav class="landing-nav modern-nav" aria-label="Landing navigation">
+  <a class="brand" href="/"><span class="brand-mark" aria-hidden="true">↗</span><span>PathFinder</span></a>
   <div class="landing-links"><a href="#how">How it works</a><a href="#compare">Compare</a><a href="#system">AI system</a></div>
   <div class="action-row">
-    <button class="icon-btn theme-toggle" id="landingTheme" aria-label="Toggle theme">☾</button>
+    <button class="icon-btn theme-toggle" id="landingTheme" type="button" aria-label="Choose theme" aria-haspopup="menu" aria-expanded="false">☾</button>
     <a class="text-btn" href="/app?demo=1">Demo</a><a class="primary-btn" href="/app?intent=find-route#discover">Build my route →</a>
   </div>
 </nav>
-<main>
-<section class="landing-hero landing-hero-v3">
+<main id="landingMain">
+<section class="landing-hero landing-hero-v3" aria-labelledby="heroTitle">
   <div class="hero-copy reveal">
-    <div class="eyebrow"><span class="live-pin"></span> Career decision + adaptive learning</div>
-    <h1>Find where you fit.<br><em>See what it takes.</em></h1>
+    <div class="eyebrow"><span class="live-pin" aria-hidden="true"></span> Career decision + adaptive learning</div>
+    <h1 id="heroTitle">Find where you fit.<br><em>See what it takes.</em></h1>
     <p>PathFinder turns your skills, interests and goals into realistic career options, compares the learning distance between them, then builds an adaptive route for the direction you choose.</p>
     <div class="hero-actions"><a class="primary-btn big-cta" href="/app?intent=find-route#discover">Find my paths →</a><a class="secondary-btn" href="/app?demo=1">Explore working demo</a></div>
     <div class="hero-proof"><span>Explainable career matching</span><span>Career-distance comparison</span><span>Adaptive learning route</span></div>
   </div>
   <div class="universe-shell reveal" id="universeShell">
-    <div class="universe-top"><span>YOUR CAREER + SKILL UNIVERSE</span><span class="universe-hint">drag · hover · zoom</span></div>
-    <canvas id="skillUniverse" aria-label="Interactive 3D skill universe"></canvas>
-    <div class="universe-glow"></div>
-    <div class="universe-card" id="universeCard"><small>HOVER A SKILL</small><b>Explore dependencies</b><span>Move through the graph to see what each competency unlocks.</span></div>
-    <div class="universe-route-pill"><span class="route-pulse"></span><b>Explore multiple routes</b><small>then adapt from real evidence</small></div>
+    <div class="universe-top"><span>YOUR CAREER + SKILL UNIVERSE</span><span class="universe-hint">drag · hover · Ctrl/⌘ + wheel to zoom</span></div>
+    <canvas id="skillUniverse" aria-hidden="true"></canvas>
+    <div class="universe-glow" aria-hidden="true"></div>
+    <div class="universe-card" id="universeCard" aria-live="polite"><small>EXPLORE A ROUTE</small><b>Skill dependencies</b><span>The visual graph is decorative. Use the route links below for the same information.</span></div>
+    <div class="universe-route-pill"><span class="route-pulse" aria-hidden="true"></span><b>Explore multiple routes</b><small>then adapt from real evidence</small></div>
+    <nav class="skill-universe-fallback" aria-label="Example career routes">
+      <a href="/app?intent=find-route#discover">Data Analyst</a>
+      <a href="/app?intent=find-route#discover">Data Scientist</a>
+      <a href="/app?intent=find-route#discover">ML Engineer</a>
+      <a href="/app?intent=find-route#discover">Product Analyst</a>
+    </nav>
   </div>
 </section>
 
 <section class="landing-strip reveal">
   <div><small>THE CORE QUESTION</small><b>“Which career routes fit this person — and what would each one actually require from here?”</b></div>
-  <div class="strip-flow"><span>Understand me</span><i>→</i><span>Discover</span><i>→</i><span>Compare</span><i>→</i><span>Build route</span></div>
+  <div class="strip-flow"><span>Understand me</span><i aria-hidden="true">→</i><span>Discover</span><i aria-hidden="true">→</i><span>Compare</span><i aria-hidden="true">→</i><span>Build route</span></div>
 </section>
 
 <section class="landing-section feature-story" id="how">
   <div class="landing-section-head reveal"><div class="eyebrow">Career direction before course selection</div><h2>Discover → compare → choose → adapt.</h2><p>PathFinder first helps the learner decide where to go. Only then does it activate the competency graph, verification, learning sessions and automatic replanning.</p></div>
   <div class="story-grid">
-    <article class="story-card reveal"><img src="/static/assets/ai.svg" alt=""><span>01</span><h3>Understand the person</h3><p>Natural language and a few high-information questions become structured skills, interests, work preferences and goals.</p></article>
-    <article class="story-card reveal"><img src="/static/assets/probability.svg" alt=""><span>02</span><h3>Compare realistic career routes</h3><p>See skill overlap, biggest gaps and estimated transition effort for several careers instead of a single unexplained score.</p></article>
-    <article class="story-card reveal"><img src="/static/assets/path.svg" alt=""><span>03</span><h3>Build and continuously adapt</h3><p>After choosing a direction, the same evidence-based planner verifies claims, sequences prerequisites and recalculates the route.</p></article>
+    <article class="story-card reveal"><img src="/static/assets/ai.svg" alt="" aria-hidden="true"><span>01</span><h3>Understand the person</h3><p>Natural language and a few high-information questions become structured skills, interests, work preferences and goals.</p></article>
+    <article class="story-card reveal"><img src="/static/assets/probability.svg" alt="" aria-hidden="true"><span>02</span><h3>Compare realistic career routes</h3><p>See skill overlap, biggest gaps and estimated transition effort for several careers instead of a single unexplained score.</p></article>
+    <article class="story-card reveal"><img src="/static/assets/path.svg" alt="" aria-hidden="true"><span>03</span><h3>Build and continuously adapt</h3><p>After choosing a direction, the same evidence-based planner verifies claims, sequences prerequisites and recalculates the route.</p></article>
   </div>
 </section>
 
 <section class="landing-section system-section" id="compare">
   <div class="system-copy reveal"><div class="eyebrow">The differentiator</div><h2>Compare the route, not just the job title.</h2><p>A learner can place Data Analyst, Data Scientist and ML Engineer side by side and immediately see what transfers, what is missing and how much learning each route adds from their current state.</p><div class="provider-pills"><span>Skill overlap</span><span>Interest alignment</span><span>Learning distance</span><span>Biggest gaps</span><span>Path simulation</span></div></div>
-  <div class="router-visual reveal"><div class="router-core"><img src="/static/assets/path.svg" alt=""><b>Your current state</b><small>skills · interests · goals</small></div><div class="router-lane r1"><i></i><b>Data Analyst</b><small>shorter transition</small></div><div class="router-lane r2"><i></i><b>Data Scientist</b><small>deeper statistics route</small></div><div class="router-lane r3"><i></i><b>ML Engineer</b><small>systems + ML route</small></div><div class="router-lane r4"><i></i><b>Product Analyst</b><small>business + data route</small></div></div>
+  <div class="router-visual reveal" aria-label="Example comparison of four career routes"><div class="router-core"><img src="/static/assets/path.svg" alt="" aria-hidden="true"><b>Your current state</b><small>skills · interests · goals</small></div><div class="router-lane r1"><i aria-hidden="true"></i><b>Data Analyst</b><small>shorter transition</small></div><div class="router-lane r2"><i aria-hidden="true"></i><b>Data Scientist</b><small>deeper statistics route</small></div><div class="router-lane r3"><i aria-hidden="true"></i><b>ML Engineer</b><small>systems + ML route</small></div><div class="router-lane r4"><i aria-hidden="true"></i><b>Product Analyst</b><small>business + data route</small></div></div>
 </section>
 
 <section class="landing-section" id="system">
   <div class="product-preview product-preview-v3 reveal">
-    <div class="preview-copy"><div class="eyebrow">After career selection</div><h2>The learning engine takes over.</h2><p>Once a direction is chosen, PathFinder opens on one clear next move, verifies claimed skills, and only teaches what the learner still needs.</p><div class="action-row" style="margin-top:18px"><a class="primary-btn" href="/app?demo=1">Open the live demo →</a></div></div>
-    <div class="preview-window preview-window-v3"><div class="preview-top"><i></i><i></i><i></i><span>pathfinder / today</span></div><div class="preview-v3-body"><div class="preview-v3-side"><b>Discover</b><span>Compare</span><span>Today</span><span>Path</span><span>Learn</span><span>Check-in</span></div><div class="preview-v3-main"><small>SELECTED DIRECTION · ML ENGINEER</small><h3>Verify Probability</h3><p>We have partial evidence. A 6-minute check-in decides whether to skip the refresher.</p><button>Start check-in →</button><div class="mini-route"><i class="done"></i><i class="next"></i><i></i><i></i></div></div></div></div>
+    <div class="preview-copy"><div class="eyebrow">After career selection</div><h2>The learning engine takes over.</h2><p>Once a direction is chosen, PathFinder opens on one clear next move, verifies claimed skills, and only teaches what the learner still needs.</p><div class="action-row landing-preview-actions"><a class="primary-btn" href="/app?demo=1">Open the live demo →</a></div></div>
+    <div class="preview-window preview-window-v3" aria-label="Illustration of the PathFinder Today screen"><div class="preview-top"><i></i><i></i><i></i><span>pathfinder / today</span></div><div class="preview-v3-body"><div class="preview-v3-side"><b>Discover</b><span>Compare</span><span>Today</span><span>Path</span><span>Learn</span><span>Check-in</span></div><div class="preview-v3-main"><small>SELECTED DIRECTION · ML ENGINEER</small><h3>Verify Probability</h3><p>We have partial evidence. A 6-minute check-in decides whether to skip the refresher.</p><span class="preview-button" aria-hidden="true">Start check-in →</span><div class="mini-route" aria-hidden="true"><i class="done"></i><i class="next"></i><i></i><i></i></div></div></div></div>
   </div>
 </section>
 <section class="landing-cta reveal"><div class="eyebrow">Career discovery that continues into learning</div><h2>Choose with context. Learn with evidence.</h2><p>Explore dynamic career options, compare realistic alternatives, then watch the selected route adapt as your evidence changes.</p><a class="primary-btn big-cta" href="/app?intent=find-route#discover">Find my paths →</a></section>
 </main>
-<script src="/static/landing.js"></script>
+<script src="/static/landing.c47dc88065ca.js" defer></script>
 </body></html>

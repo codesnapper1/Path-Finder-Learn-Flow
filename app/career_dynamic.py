@@ -3,6 +3,7 @@ import json, re, math, hashlib, urllib.parse, urllib.request
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 from typing import Any
+from .knowledge import knowledge_mode
 
 ROOT = Path(__file__).resolve().parent.parent
 BOOTSTRAP = ROOT / 'data' / 'career_catalog.json'
@@ -22,6 +23,7 @@ def _uniq(xs):
 
 
 def load_bootstrap() -> list[dict]:
+    if knowledge_mode()=='dynamic': return []
     if not BOOTSTRAP.exists(): return []
     try:
         raw=json.loads(BOOTSTRAP.read_text(encoding='utf-8'))
@@ -49,7 +51,7 @@ def validate_candidate(raw: dict, source_default='dynamic') -> dict:
     if not skills: raise ValueError('career needs skills')
     source=str(raw.get('source') or source_default)
     uri=str(raw.get('source_uri') or raw.get('uri') or '')[:500]
-    cid=str(raw.get('id') or '') or (source.split(':')[0]+'-'+slug(label)+'-'+hashlib.sha1((label+uri).encode()).hexdigest()[:7])
+    cid=str(raw.get('id') or '') or (source.split(':')[0]+'-'+slug(label)+'-'+hashlib.sha256((label+uri).encode()).hexdigest()[:9])
     return {'id':cid,'label':label,'family':str(raw.get('family') or 'Career path')[:80],
             'description':str(raw.get('description') or f'Career path focused on {label}.')[:600],
             'outputs':str(raw.get('outputs') or raw.get('description') or f'Applied work as a {label}.')[:400],
@@ -203,8 +205,9 @@ def rank_candidates(profile:dict, candidates:list[dict], limit=10):
         distance_score=1/(1+((lo+hi)/2)/80)
         fit=.30*relevance+.24*skill_align+.14*interest_align+.10*work_align+.07*goal_align+.08*semantic+.05*intent_match+.02*distance_score
         missing.sort(reverse=True)
-        route_type='Direct match' if relevance>=.55 and intent_match>=.75 else 'Adjacent option' if relevance>=.30 else 'Explore'
-        label='Strong match' if fit>=.58 else 'Promising' if fit>=.40 else 'Explore'
+        direct=((relevance>=.85 and intent_match>=.60) or (relevance>=.48 and intent_match>=.75))
+        route_type='Direct match' if direct else 'Adjacent option' if relevance>=.30 else 'Explore'
+        label='Strong match' if direct and fit>=.38 else 'Promising' if fit>=.40 else 'Explore'
         row=dict(c);row.update({'score':round(fit,3),'fit_label':label,'route_type':route_type,'relevance_score':round(relevance,3),
             'components':{'career_relevance':round(relevance,3),'skill_alignment':round(skill_align,3),'interest_alignment':round(interest_align,3),'work_alignment':round(work_align,3),'goal_alignment':round(goal_align,3),'semantic_alignment':round(semantic,3),'intent_match':round(intent_match,3)},
             'overlap_skills':overlap[:6],'top_gaps':[x[1] for x in missing[:5]],'transition_hours_low':round(lo,1),'transition_hours_high':round(hi,1),
@@ -282,19 +285,11 @@ class ESCOClient:
 
 def candidate_to_goal(c:dict, interests=None):
     c=validate_candidate(c,c.get('source','career'))
-    # Build a conservative DAG from importance / listed order: foundations feed later capabilities.
-    names=[s['name'] for s in c['skills']]; edges=[]
-    # Avoid inventing dense prerequisites; only add a shallow sequence between adjacent importance bands.
-    foundations=[s['name'] for s in c['skills'] if s['importance']==1]
-    core=[s['name'] for s in c['skills'] if s['importance']==2]
-    advanced=[s['name'] for s in c['skills'] if s['importance']==3]
-    for target in core[:5]:
-        if foundations: edges.append({'from':foundations[0],'to':target})
-    for target in advanced[:6]:
-        if core: edges.append({'from':core[0],'to':target})
-    # If source supplied explicit edges, prefer them.
+    # Do not invent prerequisite arrows from list order or importance. Canonical edges are
+    # merged later; source-provided edges remain proposals until the prerequisite verifier accepts them.
+    names=[s['name'] for s in c['skills']]
     raw_edges=c.get('edges') or []
-    if raw_edges: edges=[e for e in raw_edges if e.get('from') in names and e.get('to') in names and e.get('from')!=e.get('to')]
+    edges=[e for e in raw_edges if e.get('from') in names and e.get('to') in names and e.get('from')!=e.get('to')]
     chunk=max(1,(len(names)+2)//3)
     milestones=[]
     for i in range(0,len(names),chunk):milestones.append({'title':['Foundations','Role capability','Portfolio readiness','Advanced'][min(len(milestones),3)],'skills':names[i:i+chunk]})

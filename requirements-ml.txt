@@ -1,0 +1,3 @@
+# Optional third-party semantic-retrieval upgrade. The governed V7.4 models use
+# the Python standard library and require no additional runtime dependency.
+sentence-transformers>=3,<6

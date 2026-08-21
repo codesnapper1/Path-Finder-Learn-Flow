@@ -27,8 +27,9 @@ PUBLIC_API_PATHS = {
     "/api/careers/catalog",
     "/api/session/bootstrap",
 }
-_USER_PATH_RE = re.compile(r"^/api/(?:profile|dashboard|roadmap|graph|analytics|assessments|demo/reset)/([^/]+)(?:/.*)?$")
+_USER_PATH_RE = re.compile(r"^/api/(?:profile|dashboard|roadmap|graph|analytics|assessments|workspace|demo/reset)/([^/]+)(?:/.*)?$")
 _CAREER_SNAPSHOT_RE = re.compile(r"^/api/careers/([^/]+)/snapshot$")
+_PRIVACY_PATH_RE = re.compile(r"^/api/privacy/(?:export|summary)/([^/]+)(?:/.*)?$")
 _RATE_LOCK = threading.Lock()
 _RATE_BUCKETS: dict[str, deque[float]] = defaultdict(deque)
 
@@ -180,7 +181,7 @@ def _named_rate_limit(key: str, prefix: str, limit: int, window: float = 60.0) -
 
 
 def _user_id_from_path(path: str) -> str | None:
-    m = _USER_PATH_RE.match(path) or _CAREER_SNAPSHOT_RE.match(path)
+    m = _USER_PATH_RE.match(path) or _CAREER_SNAPSHOT_RE.match(path) or _PRIVACY_PATH_RE.match(path)
     return m.group(1) if m else None
 
 
@@ -193,7 +194,7 @@ def _security_headers(headers: MutableHeaders, is_https: bool):
     headers["Cross-Origin-Resource-Policy"] = "same-origin"
     headers["Content-Security-Policy"] = (
         "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; "
-        "form-action 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
+        "form-action 'self'; script-src 'self'; style-src 'self'; "
         "img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; "
         "media-src 'self' blob:; worker-src 'self' blob:; manifest-src 'self'"
     )

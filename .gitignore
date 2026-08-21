@@ -12,7 +12,24 @@ data/*.db-shm
 logs/
 *.log
 .DS_Store
-
+data/raw/
+data/runtime/
+models/*.partial
+.env
+learnflow.env
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+data/learnflow.db
+data/pathfinder.db
+data/*.db-wal
+data/*.db-shm
+logs/
+*.log
+.DS_Store
+*.json
 # Local-only project utilities and validation material
 tests/
 .github/

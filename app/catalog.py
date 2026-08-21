@@ -1,64 +1,21 @@
 from __future__ import annotations
 
-SKILLS = {
-    "Programming Fundamentals": "Variables, control flow, functions, decomposition and debugging basics.",
-    "Git": "Version control, commits, branches, merges and collaboration.",
-    "Python": "Python syntax, data structures, functions, modules and practical programming.",
-    "NumPy": "Numerical arrays, vectorization, broadcasting and matrix operations.",
-    "Pandas": "DataFrames, cleaning, joins, grouping, transformation and analysis.",
-    "SQL": "Relational querying, joins, grouping, subqueries and analytical SQL.",
-    "Data Visualization": "Clear charts, visual encoding and communication of analytical findings.",
-    "Probability": "Events, conditional probability, distributions and expectation.",
-    "Statistics": "Descriptive statistics, inference, confidence intervals and hypothesis testing.",
-    "Linear Algebra": "Vectors, matrices, linear transformations and core ML math intuition.",
-    "Machine Learning": "Supervised learning, model fitting, feature handling and validation.",
-    "Model Evaluation": "Cross-validation, leakage, metrics, error analysis and model comparison.",
-    "Feature Engineering": "Transforming raw inputs into informative features for models.",
-    "Deployment": "Packaging and serving applications/models with production-minded practices.",
-    "REST APIs": "HTTP, resources, methods, status codes and API design fundamentals.",
-    "HTML": "Semantic markup, forms, structure and accessibility-friendly HTML.",
-    "CSS": "Layout, responsive design, flexbox, grid and maintainable styling.",
-    "JavaScript": "Modern JavaScript syntax, functions, objects, async behavior and modules.",
-    "DOM": "Browser DOM traversal, events, stateful interactions and UI manipulation.",
-    "React": "Components, props, state, hooks and reusable UI composition.",
-    "TypeScript": "Static typing for JavaScript, interfaces, generics and safer application code.",
-    "Frontend Testing": "Unit, component and interaction testing for frontend applications.",
-    "Accessibility": "Keyboard access, semantics, labels, contrast and inclusive interface design.",
-    "State Management": "Managing client application state, derived state and data flow.",
-    "Web Performance": "Rendering, loading, bundles, caching and practical frontend optimization.",
-    "System Design": "Scalability, boundaries, services, data flow, caching and system trade-offs.",
-}
+from .knowledge import skill_map as _skill_map, prerequisite_edges as _prerequisite_edges, resource_catalog as _resource_catalog, knowledge_mode as _knowledge_mode
+from urllib.parse import urlparse as _urlparse
 
-PREREQUISITES = {
-    "Git": {"Programming Fundamentals": 0.45},
-    "Python": {"Programming Fundamentals": 0.58},
-    "NumPy": {"Python": 0.68},
-    "Pandas": {"Python": 0.68},
-    "Probability": {"Programming Fundamentals": 0.45},
-    "Statistics": {"Probability": 0.66},
-    "Linear Algebra": {"Programming Fundamentals": 0.45},
-    "Machine Learning": {"Python": 0.72, "Pandas": 0.62, "Statistics": 0.68, "Linear Algebra": 0.56},
-    "Model Evaluation": {"Machine Learning": 0.64, "Statistics": 0.66},
-    "Feature Engineering": {"Pandas": 0.65, "Machine Learning": 0.58},
-    "REST APIs": {"Programming Fundamentals": 0.55},
-    "Deployment": {"Git": 0.52, "REST APIs": 0.58},
-    "CSS": {"HTML": 0.52},
-    "JavaScript": {"HTML": 0.50},
-    "DOM": {"JavaScript": 0.62},
-    "React": {"JavaScript": 0.70, "DOM": 0.56},
-    "TypeScript": {"JavaScript": 0.68},
-    "Frontend Testing": {"JavaScript": 0.65, "React": 0.58},
-    "Accessibility": {"HTML": 0.60, "CSS": 0.50},
-    "State Management": {"React": 0.67, "JavaScript": 0.70},
-    "Web Performance": {"JavaScript": 0.66, "React": 0.60},
-    "System Design": {"Git": 0.50, "REST APIs": 0.62},
-}
+# Core recommendation knowledge is data-driven. Edit/import JSON under data/, not Python constants.
+SKILLS = {name: row.get("description", "") for name, row in _skill_map().items()}
+PREREQUISITES = {}
+for _edge in _prerequisite_edges():
+    if not _edge.get("drives_path", True):
+        continue
+    PREREQUISITES.setdefault(_edge["to"], {})[_edge["from"]] = float(_edge.get("threshold", .58))
 
 # Legacy/demo route data is loaded from a data file; normal Career Pathfinder discovery is dynamic.
 import json as _json
 from pathlib import Path as _Path
 _ROUTES_PATH = _Path(__file__).resolve().parent.parent / 'data' / 'demo_routes.json'
-ROLES = _json.loads(_ROUTES_PATH.read_text(encoding='utf-8')) if _ROUTES_PATH.exists() else {}
+ROLES = _json.loads(_ROUTES_PATH.read_text(encoding='utf-8')) if _knowledge_mode()!='dynamic' and _ROUTES_PATH.exists() else {}
 
 
 
@@ -122,28 +79,39 @@ QUESTIONS = [
     {"id":"q_sys_2","skill":"System Design","difficulty":2,"prompt":"Why are stateless API servers easier to scale horizontally?","options":["Any instance can often handle a request without relying on local session state","They never use databases","They require no networking","They cannot fail"],"answer":0,"explanation":"Keeping request state outside individual server processes allows traffic to be distributed across replicas."},
 ]
 
-# Generate a realistic editable learning catalog with several choices per skill.
-_RESOURCE_BASE = {
-    "Programming Fundamentals": (1.0, 2.0), "Git": (1.4, 2.0), "Python": (1.8, 4.5),
-    "NumPy": (2.3, 3.0), "Pandas": (2.4, 4.0), "SQL": (2.2, 4.0),
-    "Data Visualization": (2.2, 3.0), "Probability": (2.1, 3.0), "Statistics": (2.7, 5.0),
-    "Linear Algebra": (2.6, 4.0), "Machine Learning": (3.2, 7.0), "Model Evaluation": (3.4, 3.5),
-    "Feature Engineering": (3.2, 3.5), "Deployment": (3.4, 5.0), "REST APIs": (2.2, 3.0),
-    "HTML": (1.3, 2.0), "CSS": (1.8, 3.0), "JavaScript": (2.2, 5.0), "DOM": (2.5, 3.0),
-    "React": (3.0, 6.0), "TypeScript": (2.8, 4.0), "Frontend Testing": (3.0, 3.5),
-    "Accessibility": (2.1, 2.5), "State Management": (3.2, 4.0), "Web Performance": (3.3, 3.0),
-    "System Design": (3.6, 6.0),
-}
+# External learning resources come from the governed runtime cache in production.
+# The bundled file is available only in development/test hybrid or explicit demo mode.
+def _resource_row(r):
+    primary = str(r.get("primary_skill") or ((r.get("skills_taught") or [""])[0])).strip()[:80]
+    req = {str(x)[:80]: .58 for x in (r.get("skills_required") or []) if str(x).strip()}
+    raw_url = str(r.get("url") or "").strip()[:1000]
+    try:
+        _parsed = _urlparse(raw_url)
+        safe_url = raw_url if _parsed.scheme in {"http", "https"} and _parsed.netloc else ""
+    except Exception:
+        safe_url = ""
+    return {
+        "id": str(r["id"]), "title": str(r["title"]), "skill": primary,
+        "type": str(r.get("format") or "reading"), "difficulty": float(r.get("difficulty") or 2.5),
+        "duration_hours": float(r.get("duration_hours") or 2), "quality": float(r.get("quality_prior") or .75),
+        "description": str(r.get("description") or ""), "prerequisites": req,
+        "provider": str(r.get("provider") or "")[:160], "url": safe_url,
+        "source_type": str(r.get("source_type") or "unknown"), "cost": str(r.get("cost") or "unknown"),
+        "skills_taught": list(r.get("skills_taught") or ([primary] if primary else [])),
+        "skills_required": list(r.get("skills_required") or []), "kind": str(r.get("kind") or "course"),
+        "quality_basis": str(r.get("quality_basis") or ""), "duration_basis": str(r.get("duration_basis") or ""),
+        "checked_at": r.get("checked_at"), "license_note": str(r.get("license_note") or ""),
+        "provider_id": str(r.get("provider_id") or "")[:80], "dataset_id": str(r.get("dataset_id") or "")[:120],
+        "access_mode": str(r.get("access_mode") or "link_only")[:60], "license_id": str(r.get("license_id") or "")[:100],
+        "license_url": str(r.get("license_url") or "")[:1000], "commercial_use": r.get("commercial_use"),
+        "provider_verified": bool(r.get("provider_verified")), "license_verified": bool(r.get("license_verified")),
+        "official_domain": bool(r.get("official_domain")),
+    }
 
-RESOURCES = []
-for idx, (skill, (difficulty, hours)) in enumerate(_RESOURCE_BASE.items(), start=1):
-    prereqs = PREREQUISITES.get(skill, {})
-    slug = skill.lower().replace(" ", "-").replace("/", "-")
-    RESOURCES.extend([
-        {"id":f"{slug}-guide","title":f"{skill} Guided Lab","skill":skill,"type":"interactive","difficulty":difficulty,"duration_hours":round(hours*0.72,1),"quality":0.91,"description":f"A focused interactive lab covering the core ideas of {skill} with immediate practice.","prerequisites":prereqs},
-        {"id":f"{slug}-practice","title":f"{skill} Practice Sprint","skill":skill,"type":"practice","difficulty":min(5.0,difficulty+0.45),"duration_hours":round(hours*0.48,1),"quality":0.88,"description":f"Short scenario-based exercises that test practical understanding of {skill}.","prerequisites":prereqs},
-        {"id":f"{slug}-project","title":f"Applied {skill} Project","skill":skill,"type":"project","difficulty":min(5.0,difficulty+0.8),"duration_hours":round(hours*1.15,1),"quality":0.94,"description":f"Build a portfolio-style artifact that demonstrates applied mastery of {skill}.","prerequisites":prereqs},
-    ])
+RESOURCES = [_resource_row(r) for r in _resource_catalog() if r.get("id") and r.get("title") and (r.get("primary_skill") or r.get("skills_taught"))]
+
+if _knowledge_mode()=='dynamic':
+    QUESTIONS=[]
 
 QUESTION_BY_ID = {q["id"]: q for q in QUESTIONS}
 QUESTIONS_BY_SKILL = {}
