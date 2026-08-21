@@ -1,0 +1,21 @@
+{
+  "generated_at": "2026-08-21",
+  "course_retrieval": {
+    "kind": "title-to-own-document proxy; not learner outcomes",
+    "queries": 240,
+    "candidates_per_query": 40,
+    "hit_at_1": 0.9292,
+    "mrr": 0.9516
+  },
+  "readiness": {
+    "rows": 6871,
+    "positive_rate": 0.4797,
+    "roc_auc": 0.737,
+    "accuracy": 0.6567,
+    "balanced_accuracy": 0.6563,
+    "brier_score": 0.2104,
+    "split": "group holdout by module-presentation; no learner row is split randomly",
+    "train_rows": 25722
+  },
+  "raw_training_data_bundled": false
+}

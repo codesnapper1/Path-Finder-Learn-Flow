@@ -1,0 +1,22 @@
+{
+  "schema_version": "1.0",
+  "rank_weights": {
+    "coverage": 0.22,
+    "level_fit": 0.12,
+    "preference_fit": 0.09,
+    "quality": 0.09,
+    "semantic_similarity": 0.16,
+    "credibility": 0.18,
+    "time_fit": 0.06,
+    "session_fit": 0.04,
+    "feedback_fit": 0.04
+  },
+  "thresholds": {
+    "skill_match_min": 0.46,
+    "external_credibility_min": 0.58,
+    "prerequisite_ai_verifier_min": 0.72
+  },
+  "bundle_sequence": ["interactive", "practice", "project"],
+  "completed_resource_multiplier": 0.18,
+  "policy_note": "Configuration contains ranking policy only. It must never contain named courses, careers, skills or learner-specific recommendations."
+}

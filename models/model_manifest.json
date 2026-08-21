@@ -1,0 +1,17 @@
+{
+  "schema_version": "1.0",
+  "generated_at": "2026-08-21",
+  "artifacts": [
+    {
+      "model_id": "pathfinder-course-retrieval-oer-v1",
+      "file": "course_retrieval_v1.json",
+      "sha256": "1b06fe5340800f57e8eb4c1f8cfa70fde81cda2e0caa05bcf78cedce6ab0d987"
+    },
+    {
+      "model_id": "pathfinder-oulad-readiness-v1",
+      "file": "oulad_readiness_v1.json",
+      "sha256": "d19bff8f2ec0188be193a914ace2544c02f06cf9d85bb67353ca0e2105064770"
+    }
+  ],
+  "raw_training_data_bundled": false
+}

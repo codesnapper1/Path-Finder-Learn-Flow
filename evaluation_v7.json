@@ -1,0 +1,64 @@
+{
+  "retrieval": {
+    "cases": 8,
+    "precision_at_1": 1.0,
+    "hit_at_3": 1.0,
+    "mrr": 1.0
+  },
+  "knowledge": {
+    "skills": 26,
+    "authored_edges": 34,
+    "evidence_edges": 0,
+    "resources": 43,
+    "external_resources": 43,
+    "providers": [
+      "Amazon Web Services",
+      "DeepLearning.AI / Stanford Online / Coursera",
+      "Docker",
+      "FastAPI",
+      "Git Project",
+      "Google for Developers",
+      "Harvard University",
+      "Kaggle Learn",
+      "Khan Academy",
+      "MDN Web Docs",
+      "Matplotlib Project",
+      "Microsoft / TypeScript",
+      "NumPy Project",
+      "Open-source community",
+      "OpenStax / Rice University",
+      "PostgreSQL Global Development Group",
+      "Python Software Foundation",
+      "React",
+      "SkillsCommons / TAACCCT",
+      "Testing Library",
+      "University of Michigan / Coursera",
+      "pandas Project",
+      "scikit-learn Project",
+      "web.dev / Google"
+    ],
+    "source_registry_count": 21,
+    "dataset_manifest_count": 7,
+    "open_sources": 8,
+    "link_only_sources": 11,
+    "source_registry_checked_at": "2026-08-21",
+    "legal_modes": [
+      "authenticated_api",
+      "generated",
+      "link_only",
+      "official_api",
+      "open_dataset",
+      "open_resource",
+      "verification_link_only"
+    ],
+    "catalog_mode": "data-driven",
+    "knowledge_mode": "hybrid",
+    "runtime_catalog_present": false,
+    "raw_training_data_bundled": false,
+    "note": "Only licensed or permissioned metadata is ingested. Restricted platforms are discoverable through official links without scraping."
+  },
+  "prerequisite_evidence": {
+    "records": 0,
+    "note": "No learner-sequence quality claim is made when external evidence has not been imported."
+  }
+}

@@ -1,0 +1,79 @@
+{
+  "schema_version": "1.0",
+  "model_id": "pathfinder-oulad-readiness-v1",
+  "model_type": "standardized_logistic_regression",
+  "created_at": "2026-08-21",
+  "features": [
+    "module_length_days",
+    "previous_attempts",
+    "studied_credits",
+    "registration_lead_days",
+    "early_assessment_count",
+    "early_assessment_mean",
+    "early_assessment_weight",
+    "early_submission_lag_days"
+  ],
+  "weights": [
+    0.0999208237,
+    -0.1868409245,
+    -0.3038427317,
+    -0.056073646,
+    0.1895980194,
+    0.4077027993,
+    0.0964958355,
+    -0.1362420591
+  ],
+  "intercept": -0.040380677,
+  "standardization": {
+    "mean": [
+      257.3299510147,
+      0.1536039188,
+      78.694113988,
+      68.6401523987,
+      0.6800015551,
+      46.5946854832,
+      4.6857553845,
+      -0.9651076899
+    ],
+    "scale": [
+      12.5811242138,
+      0.4653498248,
+      41.2511048825,
+      49.2314469873,
+      0.5385783034,
+      39.5175253825,
+      5.2034513794,
+      4.2848934138
+    ]
+  },
+  "training_rows": 25722,
+  "dataset": {
+    "id": "uci-oulad-349",
+    "sha256": "f2ed1902616c1fe8d2824d872c0b7d2d72be435bf0124d077044fe4be2c6d3e4",
+    "license_id": "CC-BY-4.0",
+    "prohibited_features": [
+      "gender",
+      "region",
+      "imd_band",
+      "age_band",
+      "disability"
+    ]
+  },
+  "evaluation": {
+    "rows": 6871,
+    "positive_rate": 0.4797,
+    "roc_auc": 0.737,
+    "accuracy": 0.6567,
+    "balanced_accuracy": 0.6563,
+    "brier_score": 0.2104,
+    "split": "group holdout by module-presentation; no learner row is split randomly",
+    "train_rows": 25722
+  },
+  "intended_use": "Experimental support for learners already participating in a course when matching early-course features are available.",
+  "limitations": [
+    "Seven anonymized Open University modules are not representative of every learner, provider, country or subject. The model must not make admissions, employment or other high-stakes decisions.",
+    "Demographic and deprivation variables were intentionally excluded.",
+    "This model is not used to choose careers, infer mastery, deny access, or automatically control a learning path.",
+    "Predictions require the exact documented feature semantics and must not be approximated from unrelated profile fields."
+  ]
+}
