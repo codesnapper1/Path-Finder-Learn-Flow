@@ -4,9 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="color-scheme" content="dark light">
+  <meta name="description" content="PathFinder turns your skills, interests, and goals into realistic career routes and an adaptive prerequisite-aware learning plan.">
+  <link rel="icon" type="image/svg+xml" href="/static/assets/path.svg">
   <title>PathFinder — Find your career direction and build the route</title>
-  <script src="/static/theme-init.2234b35d14b2.js"></script>
-  <link rel="stylesheet" href="/static/styles.f766e331f606.css">
+  <script src="/static/theme-init.397dc9e7f799.js"></script>
+  <link rel="stylesheet" href="/static/styles.94d9a4b637a6.css">
 </head>
 <body class="landing-body landing-v3">
 <a class="skip-link" href="#landingMain">Skip to main content</a>
@@ -28,15 +30,17 @@
     <div class="hero-proof"><span>Explainable career matching</span><span>Career-distance comparison</span><span>Adaptive learning route</span></div>
   </div>
   <div class="universe-shell reveal" id="universeShell">
-    <div class="universe-top"><span>YOUR CAREER + SKILL UNIVERSE</span><span class="universe-hint">drag · hover · Ctrl/⌘ + wheel to zoom</span></div>
-    <canvas id="skillUniverse" aria-hidden="true"></canvas>
-    <div class="universe-glow" aria-hidden="true"></div>
-    <div class="universe-card" id="universeCard" aria-live="polite"><small>EXPLORE A ROUTE</small><b>Skill dependencies</b><span>The visual graph is decorative. Use the route links below for the same information.</span></div>
-    <div class="universe-route-pill"><span class="route-pulse" aria-hidden="true"></span><b>Explore multiple routes</b><small>then adapt from real evidence</small></div>
+    <div class="universe-top"><span>YOUR CAREER + SKILL UNIVERSE</span><span class="universe-hint">hover · drag · Ctrl/⌘ + wheel to zoom</span></div>
+    <div class="universe-stage" id="universeStage">
+      <canvas id="skillUniverse" aria-hidden="true"></canvas>
+      <div class="universe-glow" aria-hidden="true"></div>
+      <div class="universe-card" id="universeCard" aria-live="polite"><small>EXPLORE A ROUTE</small><b>Skill dependencies</b><span>The visual graph is decorative. Use the route links below for the same information.</span></div>
+      <div class="universe-route-pill"><span class="route-pulse" aria-hidden="true"></span><b>Explore multiple routes</b><small>then adapt from real evidence</small></div>
+    </div>
     <nav class="skill-universe-fallback" aria-label="Example career routes">
       <a href="/app?intent=find-route#discover">Data Analyst</a>
       <a href="/app?intent=find-route#discover">Data Scientist</a>
-      <a href="/app?intent=find-route#discover">ML Engineer</a>
+      <a href="/app?intent=find-route#discover">Machine Learning Engineer</a>
       <a href="/app?intent=find-route#discover">Product Analyst</a>
     </nav>
   </div>
@@ -69,5 +73,5 @@
 </section>
 <section class="landing-cta reveal"><div class="eyebrow">Career discovery that continues into learning</div><h2>Choose with context. Learn with evidence.</h2><p>Explore dynamic career options, compare realistic alternatives, then watch the selected route adapt as your evidence changes.</p><a class="primary-btn big-cta" href="/app?intent=find-route#discover">Find my paths →</a></section>
 </main>
-<script src="/static/landing.c47dc88065ca.js" defer></script>
+<script src="/static/landing.a8790265601a.js" defer></script>
 </body></html>

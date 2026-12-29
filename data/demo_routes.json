@@ -1,6 +1,6 @@
 {
   "ml_engineer": {
-    "label": "ML Engineer",
+    "label": "Machine Learning Engineer",
     "description": "Build, evaluate and deploy machine-learning systems.",
     "targets": {
       "Python": 0.86,

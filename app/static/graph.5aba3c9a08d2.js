@@ -3,11 +3,11 @@
 class PathFinderGraph{
   constructor(stage,data,onSelect){
     this.stage=stage;this.data=data;this.onSelect=onSelect||(()=>{});this.svg=stage.querySelector('svg');
-    this.tip=stage.querySelector('.node-tooltip');this.scaleLabel=stage.querySelector('[data-graph-scale]');this.nodes=new Map();this.positions=new Map();this.edges=[];this.view={x:0,y:0,scale:1};this.drag=null;this.pan=null;this.pointers=new Map();this.pinch=null;this.destroyed=false;
+    this.tip=stage.querySelector('.node-tooltip');this.scaleLabel=stage.closest('.graph-card')?.querySelector('[data-graph-scale]')||stage.querySelector('[data-graph-scale]');this.nodes=new Map();this.positions=new Map();this.edges=[];this.view={x:0,y:0,scale:1};this.lastSize={w:0,h:0};this.drag=null;this.pan=null;this.pointers=new Map();this.pinch=null;this.destroyed=false;
     if(this.svg){this.svg.setAttribute('role','group');this.svg.setAttribute('aria-label','Career prerequisite skill graph')}
     this.onPointerDown=e=>this.handlePointerDown(e);this.onPointerMove=e=>this.handlePointerMove(e);this.onPointerUp=e=>this.handlePointerUp(e);this.onWheel=e=>this.handleWheel(e);this.onKeyDown=e=>this.handleKeyDown(e);this.onDoubleClick=e=>this.handleDoubleClick(e);
     stage.addEventListener('pointerdown',this.onPointerDown);stage.addEventListener('pointermove',this.onPointerMove);stage.addEventListener('pointerup',this.onPointerUp);stage.addEventListener('pointercancel',this.onPointerUp);stage.addEventListener('wheel',this.onWheel,{passive:false});stage.addEventListener('keydown',this.onKeyDown);stage.addEventListener('dblclick',this.onDoubleClick);
-    this.resizeObserver=new ResizeObserver(()=>this.layout(true));this.resizeObserver.observe(stage);this.layout(false)
+    this.resizeObserver=new ResizeObserver(()=>{const w=this.stage.clientWidth||0,h=this.stage.clientHeight||0;if(Math.abs(w-this.lastSize.w)>4||Math.abs(h-this.lastSize.h)>4)this.layout(true)});this.resizeObserver.observe(stage);this.layout(false)
   }
   destroy(){
     if(this.destroyed)return;this.destroyed=true;this.resizeObserver?.disconnect();
@@ -45,6 +45,7 @@ class PathFinderGraph{
   }
   layout(keep){
     if(this.destroyed)return;const w=this.stage.clientWidth||800,h=this.stage.clientHeight||580;
+    this.lastSize={w,h};
     if(!keep||!this.positions.size){const depths=this.topoDepth(),groups={};this.data.nodes.forEach(n=>{const milestone=n.milestone_index!==null&&n.milestone_index!==undefined&&Number.isFinite(Number(n.milestone_index))?Number(n.milestone_index):null,d=milestone==null?(depths.get(n.id)||0):milestone;(groups[d]||(groups[d]=[])).push(n)});const keys=Object.keys(groups).map(Number).sort((a,b)=>a-b),maxD=Math.max(keys.length-1,1),canvasW=Math.max(w,Math.min(1900,220+keys.length*250)),canvasH=Math.max(h,Math.min(1100,180+Math.max(...Object.values(groups).map(a=>a.length))*115));keys.forEach((key,column)=>{const arr=groups[key],x=110+(canvasW-220)*(column/maxD);arr.sort((a,b)=>(depths.get(a.id)||0)-(depths.get(b.id)||0)||String(a.label).localeCompare(String(b.label)));arr.forEach((n,i)=>{const y=90+(canvasH-180)*((i+1)/(arr.length+1));this.positions.set(n.id,{x,y,baseY:y})})})}
     this.render();this.fit()
   }
@@ -79,7 +80,26 @@ class PathFinderGraph{
   }
   select(id){this.nodes.forEach((o,k)=>o.el.classList.toggle('selected',k===id));const node=this.nodes.get(id);if(node)this.onSelect(node.data)}
   zoom(f){const r=this.stage.getBoundingClientRect();this.zoomAt(f,r.left+r.width/2,r.top+r.height/2)}
-  fit(){const w=this.stage.clientWidth,h=this.stage.clientHeight;if(!this.positions.size)return;const xs=[...this.positions.values()].map(p=>p.x),ys=[...this.positions.values()].map(p=>p.y);const minX=Math.min(...xs)-55,maxX=Math.max(...xs)+55,minY=Math.min(...ys)-55,maxY=Math.max(...ys)+55,s=Math.min((w-35)/(maxX-minX),(h-35)/(maxY-minY),1.2);this.view.scale=s;this.view.x=(w-(minX+maxX)*s)/2;this.view.y=(h-(minY+maxY)*s)/2;this.applyTransform()}
+  fit(){
+    const w=this.stage.clientWidth,h=this.stage.clientHeight;if(!this.positions.size||!w||!h)return;
+    const xs=[...this.positions.values()].map(p=>p.x),ys=[...this.positions.values()].map(p=>p.y);
+    const minX=Math.min(...xs)-70,maxX=Math.max(...xs)+70,minY=Math.min(...ys)-64,maxY=Math.max(...ys)+64;
+    const fitScale=Math.min((w-32)/Math.max(1,maxX-minX),(h-32)/Math.max(1,maxY-minY),1.2);
+    if(w<640&&fitScale<0.72){
+      const s=0.72;this.view.scale=s;
+      const focus=this.data.nodes.find(n=>n.status==='recommended')||this.data.nodes[0];
+      const fp=focus&&this.positions.get(focus.id);
+      if(fp){
+        this.view.x=Math.max(w-maxX*s-16,Math.min(16-minX*s,w/2-fp.x*s));
+        this.view.y=Math.max(h-maxY*s-16,Math.min(16-minY*s,h/2-fp.y*s));
+      }else{
+        this.view.x=16-minX*s;this.view.y=(h-(minY+maxY)*s)/2;
+      }
+    }else{
+      this.view.scale=fitScale;this.view.x=(w-(minX+maxX)*fitScale)/2;this.view.y=(h-(minY+maxY)*fitScale)/2;
+    }
+    this.applyTransform()
+  }
 }
 window.PathFinderGraph=PathFinderGraph;
 })();
