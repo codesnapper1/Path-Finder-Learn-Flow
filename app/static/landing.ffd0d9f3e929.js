@@ -35,27 +35,27 @@ if(canvas&&shell){
   const ctx=canvas.getContext('2d');let dpr=Math.min(devicePixelRatio||1,2),W=0,H=0;let rx=-.16,ry=.34,zoom=1,drag=null,hover=-1,t=0,lastTime=0,raf=0;
   const assetPaths=['code.svg','data.svg','probability.svg','ai.svg','deploy.svg','path.svg'];const assets=assetPaths.map(name=>{const im=new Image();im.decoding='async';im.src='/static/assets/'+name;return im});
   const nodes=[
-    {label:'You',sub:'skills + interests',x:-1.55,y:.05,z:.45,a:5,state:'next'},
-    {label:'Data Analyst',sub:'strong route',x:-.55,y:-.72,z:.55,a:1,state:'done'},
-    {label:'Product Analyst',sub:'nearby option',x:-.2,y:.72,z:.25,a:1,state:'dev'},
-    {label:'Data Scientist',sub:'deeper route',x:.55,y:-.1,z:.95,a:2,state:'dev'},
-    {label:'ML Engineer',sub:'selected path',x:1.35,y:.58,z:.3,a:3,state:'next'},
-    {label:'Python',sub:'evidence transfers',x:.42,y:-1.05,z:-.15,a:0,state:'done'},
-    {label:'Statistics',sub:'gap to verify',x:1.4,y:-.55,z:-.3,a:2,state:'dev'},
-    {label:'Deployment',sub:'later milestone',x:2.0,y:.08,z:-.95,a:4,state:'locked'},
-    {label:'Portfolio project',sub:'proof of capability',x:.05,y:1.25,z:-.7,a:5,state:'dev'}
+    {label:'You',sub:'skills + interests',x:-2.15,y:-.05,z:.35,a:5,state:'next'},
+    {label:'Data Analyst',sub:'strong route',x:-.95,y:-1.25,z:.45,a:1,state:'done'},
+    {label:'Product Analyst',sub:'nearby option',x:-.75,y:1.25,z:.15,a:1,state:'dev'},
+    {label:'Data Scientist',sub:'deeper route',x:.35,y:-.25,z:.85,a:2,state:'dev'},
+    {label:'Machine Learning',sub:'selected path',x:1.25,y:1.05,z:.25,a:3,state:'next'},
+    {label:'Python',sub:'evidence transfers',x:.75,y:-1.65,z:-.25,a:0,state:'done'},
+    {label:'Statistics',sub:'gap to verify',x:2.05,y:-.85,z:-.35,a:2,state:'dev'},
+    {label:'Deployment',sub:'later milestone',x:2.45,y:.35,z:-.85,a:4,state:'locked'},
+    {label:'Portfolio project',sub:'proof of capability',x:-2.0,y:1.55,z:-.55,a:5,state:'dev'}
   ];
   const edges=[[0,1],[0,2],[0,3],[0,4],[1,5],[2,5],[3,5],[3,6],[4,5],[4,6],[4,7],[2,8]];let projected=[];
   function size(){const r=shell.getBoundingClientRect();W=Math.max(260,r.width);H=Math.max(260,r.height);dpr=Math.min(devicePixelRatio||1,2);canvas.width=Math.round(W*dpr);canvas.height=Math.round(H*dpr);ctx.setTransform(dpr,0,0,dpr,0,0);draw(performance.now(),false)}
   const ro=new ResizeObserver(size);ro.observe(shell);size();
   function rotate(n){let x=n.x,y=n.y,z=n.z;const cy=Math.cos(ry),sy=Math.sin(ry),cx=Math.cos(rx),sx=Math.sin(rx);let x1=x*cy+z*sy,z1=-x*sy+z*cy;let y1=y*cx-z1*sx,z2=y*sx+z1*cx;return{x:x1,y:y1,z:z2}}
   function project(n,i){
-    const p=rotate(n),depth=4.5-p.z;
-    const baseScale=W<420?Math.min(340,W*.96):W<680?Math.min(440,W*.86):540;
+    const p=rotate(n),depth=5.4-p.z;
+    const baseScale=W<420?Math.min(280,W*.80):W<680?Math.min(410,W*.76):490;
     const scale=(baseScale/depth)*zoom;
-    const cx=W*(W<480?.48:.51),cy=H*(W<480?.46:.47);
-    const sMin=W<480?.54:.62,sMax=W<480?.95:1.35;
-    return{x:cx+p.x*scale,y:cy+p.y*scale*.72,z:p.z,s:Math.max(sMin,Math.min(sMax,4.2/depth)),i};
+    const cx=W*(W<480?.49:.50),cy=H*(W<480?.48:.46);
+    const sMin=W<480?.50:.62,sMax=W<480?.88:1.18;
+    return{x:cx+p.x*scale,y:cy+p.y*scale*.68,z:p.z,s:Math.max(sMin,Math.min(sMax,4.6/depth)),i};
   }
   function cssv(name){return getComputedStyle(root).getPropertyValue(name).trim()}
   function palette(state){if(state==='done')return[cssv('--good'),cssv('--good-soft')];if(state==='next')return[cssv('--accent'),cssv('--accent-soft')];if(state==='dev')return[cssv('--warn'),cssv('--warn-soft')];return[cssv('--muted'),cssv('--soft-bg')]}
@@ -67,7 +67,7 @@ if(canvas&&shell){
     ctx.save();ctx.translate(W*(W<480?.48:.51),H*(W<480?.46:.47));ctx.strokeStyle=root.dataset.theme==='light'||root.dataset.theme==='sand'?'rgba(37,49,63,.09)':'rgba(174,184,205,.08)';ctx.lineWidth=1;for(let i=0;i<4;i++){ctx.beginPath();ctx.ellipse(0,0,(180+i*48)*orbitScale,(75+i*24)*orbitScale,reduceMotion.matches?0:Math.sin(t*.3+i)*.18,0,Math.PI*2);ctx.stroke()}ctx.restore();
     projected=nodes.map(project);
     edges.forEach(([a,b],ei)=>{const A=projected[a],B=projected[b],active=hover===a||hover===b,next=nodes[b].state==='next';ctx.beginPath();ctx.moveTo(A.x,A.y);const mx=(A.x+B.x)/2;ctx.bezierCurveTo(mx,A.y,mx,B.y,B.x,B.y);ctx.strokeStyle=active?accent:(next?accent:(root.dataset.theme==='light'||root.dataset.theme==='sand'?'rgba(67,78,91,.16)':'rgba(160,173,188,.18)'));ctx.lineWidth=active?2:1;ctx.stroke();if((next||active)&&!reduceMotion.matches){const q=(t*.42+ei*.17)%1,x=(1-q)**3*A.x+3*(1-q)**2*q*mx+3*(1-q)*q*q*mx+q**3*B.x,y=(1-q)**3*A.y+3*(1-q)**2*q*A.y+3*(1-q)*q*q*B.y+q**3*B.y;ctx.fillStyle=accent;ctx.beginPath();ctx.arc(x,y,2.3,0,Math.PI*2);ctx.fill()}});
-    [...projected].sort((a,b)=>a.z-b.z).forEach(P=>{const n=nodes[P.i],hov=P.i===hover,[fg]=palette(n.state),compact=W<480,w=hov?(compact?130:150):(compact?112:128),h=hov?(compact?50:58):(compact?46:52),scale=P.s*(hov?1.07:1);ctx.save();ctx.translate(P.x,P.y);ctx.scale(scale,scale);ctx.shadowBlur=reduceMotion.matches?0:(hov?28:(n.state==='next'?18:8));ctx.shadowColor=n.state==='next'?'rgba(143,151,255,.35)':'rgba(0,0,0,.18)';roundedRect(-w/2,-h/2,w,h,14);ctx.fillStyle=panel;ctx.fill();ctx.shadowBlur=0;ctx.strokeStyle=hov?fg:(root.dataset.theme==='light'||root.dataset.theme==='sand'?'rgba(32,43,55,.14)':'rgba(118,130,145,.24)');ctx.stroke();const img=assets[n.a];const iconSize=compact?28:36,iconX=-w/2+(compact?7:9),textX=iconX+iconSize+(compact?6:6);if(img.complete&&img.naturalWidth)ctx.drawImage(img,iconX,-iconSize/2,iconSize,iconSize);else{ctx.fillStyle=fg;ctx.beginPath();ctx.arc(iconX+iconSize/2,0,iconSize/3,0,Math.PI*2);ctx.fill()}ctx.textAlign='left';ctx.fillStyle=text;ctx.font=`600 ${compact?10:11}px system-ui,-apple-system,"Segoe UI",sans-serif`;ctx.fillText(n.label,textX,-3);ctx.fillStyle=fg;ctx.font=`600 ${compact?8:9}px system-ui,-apple-system,"Segoe UI",sans-serif`;ctx.fillText(n.sub.toUpperCase(),textX,11);ctx.restore()});
+    [...projected].sort((a,b)=>a.z-b.z).forEach(P=>{const n=nodes[P.i],hov=P.i===hover,[fg]=palette(n.state),compact=W<480,w=hov?(compact?130:158):(compact?114:140),h=hov?(compact?48:56):(compact?42:50),scale=P.s*(hov?1.07:1);ctx.save();ctx.translate(P.x,P.y);ctx.scale(scale,scale);ctx.shadowBlur=reduceMotion.matches?0:(hov?28:(n.state==='next'?18:8));ctx.shadowColor=n.state==='next'?'rgba(143,151,255,.35)':'rgba(0,0,0,.18)';roundedRect(-w/2,-h/2,w,h,14);ctx.fillStyle=panel;ctx.fill();ctx.shadowBlur=0;ctx.strokeStyle=hov?fg:(root.dataset.theme==='light'||root.dataset.theme==='sand'?'rgba(32,43,55,.14)':'rgba(118,130,145,.24)');ctx.stroke();const img=assets[n.a];const iconSize=compact?28:36,iconX=-w/2+(compact?7:9),textX=iconX+iconSize+(compact?6:6);if(img.complete&&img.naturalWidth)ctx.drawImage(img,iconX,-iconSize/2,iconSize,iconSize);else{ctx.fillStyle=fg;ctx.beginPath();ctx.arc(iconX+iconSize/2,0,iconSize/3,0,Math.PI*2);ctx.fill()}ctx.textAlign='left';ctx.fillStyle=text;ctx.font=`600 ${compact?10:11}px system-ui,-apple-system,"Segoe UI",sans-serif`;ctx.fillText(n.label,textX,-3);ctx.fillStyle=fg;ctx.font=`600 ${compact?8:9}px system-ui,-apple-system,"Segoe UI",sans-serif`;ctx.fillText(n.sub.toUpperCase(),textX,11);ctx.restore()});
     if(animate&&!document.hidden&&!reduceMotion.matches)raf=requestAnimationFrame(draw)
   }
   function startAnimation(){cancelAnimationFrame(raf);lastTime=0;if(!document.hidden&&!reduceMotion.matches)raf=requestAnimationFrame(draw);else draw(performance.now(),false)}

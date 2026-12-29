@@ -55,7 +55,7 @@ class PathFinderGraph{
     this.data.nodes.forEach(n=>{const g=document.createElementNS(ns,'g');g.classList.add('gnode',n.status||n.state);g.dataset.id=n.id;g.setAttribute('role','button');g.setAttribute('tabindex','0');g.setAttribute('aria-label',`${n.label}. ${String(n.state||n.status||'skill').replaceAll('_',' ')}. ${Number(n.unlock_count)||0} downstream skills. Open skill details.`);
       const halo=document.createElementNS(ns,'circle');halo.setAttribute('r','31');halo.classList.add('halo');halo.setAttribute('aria-hidden','true');const body=document.createElementNS(ns,'circle');body.setAttribute('r','21');body.classList.add('body');body.setAttribute('aria-hidden','true');
       const icon=document.createElementNS(ns,'text');icon.setAttribute('text-anchor','middle');icon.setAttribute('y','4');icon.classList.add('node-icon');icon.setAttribute('aria-hidden','true');icon.textContent=n.status==='recommended'?'→':n.state==='verified'?'✓':n.state==='unverified'?'?':'•';
-      const label=document.createElementNS(ns,'text');label.setAttribute('text-anchor','middle');label.setAttribute('y','39');label.classList.add('node-label');label.setAttribute('aria-hidden','true');label.textContent=n.label.length>19?n.label.slice(0,18)+'…':n.label;
+      const label=document.createElementNS(ns,'text');label.setAttribute('text-anchor','middle');label.setAttribute('y','39');label.classList.add('node-label');label.setAttribute('aria-hidden','true');label.textContent=n.label.length>26?n.label.slice(0,25)+'…':n.label;
       g.append(halo,body,icon,label);nodeLayer.appendChild(g);this.nodes.set(n.id,{el:g,data:n});
       g.addEventListener('pointerenter',e=>this.focus(n.id,e));g.addEventListener('pointerleave',()=>this.unfocus());g.addEventListener('focus',()=>this.focus(n.id,null));g.addEventListener('blur',()=>this.unfocus());
       g.addEventListener('pointerdown',e=>{if(e.pointerType==='touch')return;e.stopPropagation();const pt=this.clientToGraph(e.clientX,e.clientY),pos=this.positions.get(n.id);this.drag={id:n.id,dx:pt.x-pos.x,dy:pt.y-pos.y,pointerId:e.pointerId};g.setPointerCapture?.(e.pointerId)});
@@ -90,10 +90,10 @@ class PathFinderGraph{
       const focus=this.data.nodes.find(n=>n.status==='recommended')||this.data.nodes[0];
       const fp=focus&&this.positions.get(focus.id);
       if(fp){
-        this.view.x=Math.max(w-maxX*s-16,Math.min(16-minX*s,w/2-fp.x*s));
-        this.view.y=Math.max(h-maxY*s-16,Math.min(16-minY*s,h/2-fp.y*s));
+        this.view.x=w/2-fp.x*s;
+        this.view.y=h/2-fp.y*s;
       }else{
-        this.view.x=16-minX*s;this.view.y=(h-(minY+maxY)*s)/2;
+        this.view.x=20-minX*s;this.view.y=(h-(minY+maxY)*s)/2;
       }
     }else{
       this.view.scale=fitScale;this.view.x=(w-(minX+maxX)*fitScale)/2;this.view.y=(h-(minY+maxY)*fitScale)/2;
