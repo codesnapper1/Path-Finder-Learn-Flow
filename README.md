@@ -104,16 +104,6 @@ Open `http://127.0.0.1:8000/app` (or `/app?demo=1` for the pre-seeded rerouting 
 - **ML governance & OOD guard:** `POST /api/ml/readiness/predict` flags any feature with `|z| > 4.0` (`prediction_confidence: "low_ood"`), returns `baseline_probability` and plain-English per-feature explanations, and `GET /api/ml/model-card` serves live SHA-256 verification status.
 - **LLMOps & ops observability:** `GET /api/ai/metrics` (bounded ring-buffer latency/provider/error telemetry, zero prompts or secrets) and `GET /api/metrics` (request p50/p95, security-block counters, pluggable `RateLimiterBackend` status).
 
-### Interview Deep-Dive Evidence Map
-| Likely Question | Backing Implementation & Metric |
-|---|---|
-| *Why not just use a linear blend for retrieval?* | `evaluate_suite.py` proved **RRF (`TF-IDF + BM25`)** beat linear hybrid on all 4 metrics (`P@1 0.625`, `Hit@3 0.750`, `MRR 0.700`, `NDCG@5 0.6826`), so RRF was promoted into `engine.rank_resources`. |
-| *How do you handle forgotten skills?* | `effective_confidence` decays confidence after 14 days (`90d` half-life) without mutating stored `(alpha, beta)`; verified via `days_elapsed=240` in `tests/test_capabilities.py`. |
-| *Can you prove adaptation without calling an LLM?* | `POST /api/plan/{u}/what-if` runs the full DAG planner on an in-memory copy and returns exact before/after diffs (`mutated_db: false`). |
-| *What if an attack embeds course keywords?* | `course_guard.injection_risk_score` pairs regex + meta-exfil + prototype containment; hits `12/13` injection recall and `100%` combined Layer 1 `F1` (`0%` FPR) across 26 cases. |
-| *What if a model input is out of distribution?* | `readiness_predict` rejects `NaN`/`Inf`/`bool` (`422`) and flags `|z| > 4.0` as `low_ood` with exact offending z-scores. |
-| *How would this scale past 1 worker?* | `RateLimiterBackend` protocol isolates `InMemoryLRURateLimiter` for Redis/MongoDB swap-in; DB indexes + partial unique active-session constraints live at the storage layer. |
-
 ### Verification & CI
 GitHub Actions (`.github/workflows/ci.yml`) runs:
 
