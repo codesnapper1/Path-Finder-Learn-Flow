@@ -36,13 +36,13 @@ if(canvas&&shell){
   const assetPaths=['code.svg','data.svg','probability.svg','ai.svg','deploy.svg','path.svg'];const assets=assetPaths.map(name=>{const im=new Image();im.decoding='async';im.src='/static/assets/'+name;return im});
   const nodes=[
     {label:'You',sub:'skills + interests',x:-2.15,y:-.05,z:.35,a:5,state:'next'},
-    {label:'Data Analyst',sub:'strong route',x:-.95,y:-1.25,z:.45,a:1,state:'done'},
-    {label:'Product Analyst',sub:'nearby option',x:-.75,y:1.25,z:.15,a:1,state:'dev'},
-    {label:'Data Scientist',sub:'deeper route',x:.35,y:-.25,z:.85,a:2,state:'dev'},
-    {label:'Machine Learning',sub:'selected path',x:1.25,y:1.05,z:.25,a:3,state:'next'},
-    {label:'Python',sub:'evidence transfers',x:.75,y:-1.65,z:-.25,a:0,state:'done'},
-    {label:'Statistics',sub:'gap to verify',x:2.05,y:-.85,z:-.35,a:2,state:'dev'},
-    {label:'Deployment',sub:'later milestone',x:2.45,y:.35,z:-.85,a:4,state:'locked'},
+    {label:'Data Analyst',sub:'strong route',x:-1.30,y:-1.25,z:.45,a:1,state:'done'},
+    {label:'Product Analyst',sub:'nearby option',x:-.70,y:1.25,z:.15,a:1,state:'dev'},
+    {label:'Data Scientist',sub:'deeper route',x:.55,y:-.15,z:.85,a:2,state:'dev'},
+    {label:'Machine Learning',sub:'selected path',x:1.30,y:1.05,z:.25,a:3,state:'next'},
+    {label:'Python',sub:'evidence transfers',x:.95,y:-1.65,z:-.25,a:0,state:'done'},
+    {label:'Statistics',sub:'gap to verify',x:2.35,y:-.95,z:-.35,a:2,state:'dev'},
+    {label:'Deployment',sub:'later milestone',x:2.55,y:.35,z:-.85,a:4,state:'locked'},
     {label:'Portfolio project',sub:'proof of capability',x:-2.0,y:1.55,z:-.55,a:5,state:'dev'}
   ];
   const edges=[[0,1],[0,2],[0,3],[0,4],[1,5],[2,5],[3,5],[3,6],[4,5],[4,6],[4,7],[2,8]];let projected=[];
