@@ -1,446 +1,140 @@
-# PathFinder V7.4 — Dynamic Sources + Governed ML Ranking
+# PathFinder — Adaptive Career Discovery & Learning Planner
 
-V7.4 is an end-to-end career discovery and learning system with governed external-source discovery, trained explainable course retrieval, a separately governed learner-readiness research model, evidence-first course credibility, dynamic skill-to-catalog matching, a faster consolidated workspace API, and a readable zoomable competency graph. It retains accounts, MongoDB deployment, adaptive learning, AI assessments, multi-provider AI routing, and course-scoped prompt-injection defenses.
+PathFinder is a full-stack adaptive learning and career-discovery platform combining **Bayesian skill-evidence modeling**, **DAG-constrained prerequisite planning**, **governed ML ranking (OERCommons + OULAD)**, **greedy weighted set-cover course selection**, **multi-provider LLM routing**, and **hardened FastAPI session/tenant security**.
 
-Production uses dynamic knowledge mode: bundled catalogs and demo paths cannot act as source truth. Runtime candidates are refreshed from approved, checksummed sources, and the trained retrieval artifact ranks those current candidates without storing a fixed course list.
-
-## V7.4 governed ML
-
-- `pathfinder-course-retrieval-oer-v1` was trained on 8,462 Public Domain/CC BY OERCommons documents. It stores only aggregate hashed TF-IDF weights, not lesson text or a course catalog.
-- `pathfinder-oulad-readiness-v1` was trained on 25,722 OULAD learner-module rows. Sensitive demographic/deprivation fields were excluded, and the model cannot control paths or make high-stakes decisions.
-- `/api/ml/status` exposes model version, dataset/license provenance, evaluation and limitations without exposing raw rows or parameters.
-- Every ranked resource contains inspectable ML evidence and automatically falls back to deterministic retrieval when the artifact is unavailable.
-- `data/ml_dataset_registry.json`, `models/model_manifest.json`, `models/MODEL_CARD.md` and `validation_ml.json` make acquisition, training and evaluation auditable.
-
-See `V7_4_ML_RELEASE_NOTES.md` for the exact training and runtime workflow.
-
-## V7.3 foundation retained in V7.4
-
-- **Governed sources:** `data/source_registry.json` records authority, access mode, official domains, reuse rights, attribution, terms, freshness policy and verification method for open datasets, APIs and link-only providers.
-- **Licensed metadata:** the catalog now includes a curated SkillsCommons TAACCCT metadata subset (CC BY 4.0, with item-level exceptions) and link-only OpenStax resources with item-specific noncommercial terms. Restricted platforms are never scraped.
-- **Evidence-first credibility:** the UI/API shows provider verification, official-domain checks, license integrity, freshness, confidence, limitations and hard score caps. A source score is explicitly not accreditation or guaranteed outcomes.
-- **Better external recommendations:** conservative aliases and token overlap map arbitrary route vocabulary to real catalog skills. When a verified course is unavailable, official provider searches are shown as discovery links rather than invented course records.
-- **Direct-career integrity:** explicit targets are searched directly in ESCO, direct matches sort before adjacent options, and the API says when the available sources could not verify a direct option.
-- **Faster pages:** Today, Path and Learn each load through one consolidated workspace request; identity and AI status fetches begin in parallel.
-- **Usable graph and forms:** milestone-based landscape layout, pan, drag, pinch zoom, double-click zoom, keyboard `+`/`-`/`0`, visible scale, 44–48 px controls, larger text and styled native selects.
-- **Safer ingestion:** dataset imports require a source URL and either a declared license or explicit link-only mode, reject unsafe URLs, record checks and emit an input SHA-256 digest.
-
-See `V7_3_RELEASE_NOTES.md` and `DATASET_SOURCES_AND_LICENSES.md` for the implemented architecture and source-by-source usage rules.
-
-## What changed in V7
-
-- **Data-driven knowledge layer:** the core skill taxonomy, prerequisite edges, resource catalog and retrieval index live under `data/` instead of being embedded in Python recommendation logic.
-- **Real resource metadata:** the starter catalog contains 40+ external resources from established universities, government-funded education collections, platforms and official project documentation. Only metadata and links are stored; PathFinder does not copy restricted lesson content.
-- **Extensible ingestion:** `scripts/ingest_resources.py` accepts licensed CSV/JSON metadata with an explicit source/license gate so the catalog can grow without changing application code.
-- **Retrieval layer:** resource selection uses precomputed local 384-dimensional retrieval vectors plus lexical/skill matching. `requirements-ml.txt` and `scripts/build_retrieval_index.py --model ...` optionally support SentenceTransformers for a stronger offline index. The bundled index does **not** claim to be MiniLM-trained.
-- **Glass-box ranking:** every recommendation exposes coverage, level fit, preference fit, quality, semantic similarity, credibility, time fit, session fit and prior-feedback fit.
-- **Route-level set cover:** a greedy weighted set-cover step reduces redundant course choices across unresolved route skills.
-- **Credibility/provenance:** external resources show provider/source, credibility basis and recommendation score; PathFinder-generated companions are explicitly labelled as generated and are never presented as accredited courses.
-- **Prerequisite safety:** authored edges drive the route; human-promoted evidence edges may drive it; AI-proposed edges remain display-only unless a separate verifier independently confirms them above the configured threshold. Structural validation still enforces a DAG.
-- **Evidence pipeline:** scripts can mine aggregate learner-order evidence from permitted sequence datasets and merge it into prerequisite provenance. Novel mined edges are candidates only until human promotion.
-- **Measured evaluation:** `scripts/evaluate_recommendations.py` reports retrieval metrics and, when imported evidence exists, prerequisite-evidence coverage. The bundled 8-case fixture currently scores P@1=1.0, Hit@3=1.0 and MRR=1.0; this is an internal regression benchmark, **not a claim of real-world educational effectiveness**.
-
-## Important evidence boundary
-
-V7 does **not** bundle Coursera review datasets, Stack Overflow raw learner histories, or copyrighted course content, and it does not claim that the model was trained on them. `data/prerequisite_evidence.json` starts empty. Use the included offline import/mining scripts only with data you are permitted to process. Until real learner-sequence evidence is imported, the UI/API must not claim that an edge is confirmed by real learners.
-
-## Recommendation score
-
-For an eligible resource, the current inspectable score is:
-
-```text
-0.22 coverage
-+ 0.12 level fit
-+ 0.09 preference fit
-+ 0.09 quality
-+ 0.16 semantic similarity
-+ 0.18 credibility
-+ 0.06 time fit
-+ 0.04 session fit
-+ 0.04 feedback fit
-```
-
-Completed resources are down-weighted so the recommender does not keep presenting the same item. Hard route prerequisites are enforced separately rather than hidden inside this score.
-
-## Run
-
-```bash
-py -m pip install -r requirements.txt
-py -m uvicorn app.main:app --reload
-```
-
-Optional stronger offline embeddings:
-
-```bash
-py -m pip install -r requirements-ml.txt
-py scripts/build_retrieval_index.py --model sentence-transformers/all-MiniLM-L6-v2
-```
-
-Useful V7 checks:
-
-```bash
-py scripts/evaluate_recommendations.py
-py scripts/security_audit.py
-py scripts/check_resource_links.py
-```
-
-See `V7_ARCHITECTURE_UPGRADE.md` for the architecture, provenance policy and data workflows.
+Unlike static course catalogs or single-shot LLM chatbots, PathFinder treats learner claims as low-confidence evidence, enforces prerequisite DAG invariants deterministically outside the LLM, verifies novel AI-proposed edges independently, and dynamically reroutes when assessment evidence changes.
 
 ---
 
-# V6.3 — Accounts + UI/UX + MongoDB deployment
+## Architecture
 
-This build keeps the MongoDB/security foundation and adds a full account layer plus a major product UX revision. It includes **email/password sign-up, sign-in and sign-out**, cross-device learner identity, a redesigned career-discovery screen, a readable full-screen learning studio with separate Lesson / Checkpoint / Coach / Notes modes, a stronger Quick Test workspace, stable navigation, and a Profile analytics dashboard.
-
-Passwords use salted `scrypt` hashes; browser sessions stay `HttpOnly` + CSRF protected. MongoDB Atlas remains the recommended production database, with SQLite for local development/tests.
-
-Deployment setup: see `DEPLOYMENT.md`. Security findings/tests: see `SECURITY_AUDIT_V6_2.md` plus the V6.3 auth regression tests in `tests/test_auth_v63.py`.
-
-Quick production configuration:
-
-```env
-PATHFINDER_ENV=production
-PATHFINDER_STORAGE=mongodb
-MONGODB_URI=mongodb+srv://...
-MONGODB_DB=pathfinder
-PATHFINDER_ALLOWED_HOSTS=your-public-host.example
-PATHFINDER_COOKIE_SECURE=true
+```mermaid
+flowchart LR
+    U["Learner (Browser SPA)"] -->|HttpOnly Cookie + CSRF| MW["SecurityMiddleware\n(Auth, CSRF, Multi-Source IDOR, LRU Rate Limit)"]
+    MW --> API["FastAPI Backend"]
+    API --> CD["Career Discovery\n(AI + ESCO + Fallback)"]
+    API --> PLAN["Adaptive DAG Planner\n(Beta-Bernoulli Evidence + UserPlanContext)"]
+    PLAN --> REC["Glass-Box Ranker\n(9 Signals + Weighted Set Cover)"]
+    REC --> ML["Governed ML Artifacts\n(SHA-256 Verified: OER TF-IDF + OULAD LogReg)"]
+    API --> STUDIO["AI Learning Studio\n(Rubric-Gated Checkpoints + Layer 1/2 Guard)"]
+    STUDIO --> AI["Multi-Provider AI Router\n(Groq -> Gemini -> OpenRouter -> Ollama)"]
+    PLAN --> DB[("SQLite WAL Pool / MongoDB\n(Indexed + Partial Unique Active Sessions)")]
 ```
 
-The frontend now bootstraps a server-side `HttpOnly` session and sends a CSRF token on state-changing API calls. In production, browser-supplied legacy localStorage IDs are not allowed to claim another user's data.
+### Key Engineering Decisions
+- **Deterministic planner over LLM control:** LLMs extract signals, propose candidate careers/lessons, and grade open responses against explicit rubrics, but **cannot override prerequisite DAG rules** (`authored_or_verified_only` policy keeps unverified AI edges display-only).
+- **Single-pass request context (`UserPlanContext`):** Loads user profile, DAG, evidence states, feedback, learning sessions, and scored catalog **once per request**, eliminating request-level N+1 fan-out across `workspace`, `dashboard`, `roadmap`, and `recommendations`.
+- **Governed ML separation:**
+  - `pathfinder-course-retrieval-oer-v1` (768-dim hashed TF-IDF trained on 8,462 CC BY / Public Domain OERCommons docs — no raw lesson text or fixed catalog stored).
+  - `pathfinder-oulad-readiness-v1` (L2-regularized logistic regression trained on 25,722 OULAD rows with **module-presentation group holdout**; demographic/deprivation fields excluded; exposed at `POST /api/ml/readiness/predict` as experimental support that never controls learning paths).
+  - Both artifacts are SHA-256 verified against `models/model_manifest.json` (`.gitattributes` pins `models/*.json` to LF across Windows/Linux).
+- **Security hardening:** Session/CSRF verification runs before body buffering; IDOR checks validate path, *all* repeated `?user_id=` params (HPP-safe), and JSON body claims; `auth_signup` rotates session/CSRF tokens; `auth_login` equalizes timing via dummy `scrypt` on missing emails; `course_guard` enforces deterministic prompt-injection + course-scope filtering ahead of the LLM.
 
+---
 
-## V6.3.4 — Course-only AI guard
+## Measured Results
 
-The guided learning AI Coach is now strictly limited to the active course. It uses deterministic prompt-injection detection and course-scope checks before contacting an AI provider, sends only minimal lesson context to the model, blocks hidden-prompt/secret disclosure attempts, and hardens free-text assessment evaluation against grading-command injection. See `AI_GUARDRAILS_V6_3_4.md`.
+All numbers below were measured directly by scripts in this repo (no fabricated or projected figures).
 
-# PathFinder — Career Discovery + Adaptive Learning SaaS
+### 1. Retrieval Ablation (24 paraphrased / multi-skill / cross-domain queries)
+Reproduce with `python scripts/evaluate_suite.py`:
 
-PathFinder V6.0 is a working prototype for an **AI-Powered Personalized Learning Path Recommender**, with career discovery as an additional layer.
+| Retriever | P@1 | Hit@3 | MRR | NDCG@5 |
+|---|---:|---:|---:|---:|
+| Hashed n-gram fallback (`43/43` indexed) | 0.4167 | 0.5833 | 0.5168 | 0.5016 |
+| Lexical overlap only | 0.5417 | 0.6667 | 0.6094 | 0.5840 |
+| Field-weighted BM25 (`k1=1.5, b=0.75`) | 0.5417 | 0.6667 | 0.6263 | 0.5979 |
+| Trained OER TF-IDF (`course_retrieval_v1.json`) | 0.5833 | **0.7500** | 0.6715 | 0.6823 |
+| Linear hybrid (`0.48*dense + 0.32*bm25 + 0.10*lex + 0.10*skill`) | 0.5833 | 0.6667 | 0.6544 | 0.6495 |
+| **RRF (`TF-IDF + BM25`, `k=60`) — used in production** | **0.6250** | **0.7500** | **0.7000** | **0.6826** |
 
-It does not assume that the learner already knows the career they want. The normal product flow is:
+*(Note: `data/evaluation_gold.json` contains 8 simpler regression fixtures that saturate at `1.0`; the 24-query ablation above tests non-trivial paraphrasing and SkillsCommons/OpenStax cross-domain queries.)*
 
-**Describe yourself → discover career routes → compare transition distance → choose a direction → verify skills → learn → create evidence → route adapts**
+### 2. Route-Level Set-Cover Ablation (59 synthetic learner profiles)
+Reproduce with `python scripts/evaluate_suite.py` and `python scripts/evaluate.py --temp-db`:
+- **Prerequisite violation rate:** `0.0` (60/60 profiles checked)
+- **Unverified edges stay display-only:** `true`; verified failure triggers reroute to `Probability Reasoning` (`route_changed: true`)
+- **Novel off-catalog career (`Spatial Computing Engineer`):** runs end-to-end (`9` resources generated)
+- **Greedy weighted set-cover vs. naive per-skill top-1:**
+  - Avg resources: `3.25` → **`2.92`** (**−10.4%**)
+  - Avg study hours: `19.02` → **`14.18`** (**−25.4%**)
 
-The explicit demo is separate (`/app?demo=1`). The normal product does not depend on demo data.
+### 3. Hybrid Layer 1 Prompt-Injection & Course-Scope Guard (26 labeled cases)
+Reproduce with `python scripts/evaluate_suite.py`:
+- **Combined Layer 1 (regex + meta-exfil + prototype containment + lexical scope w/ plural folding):** `Precision = 1.00`, `Recall = 1.00`, `F1 = 1.00`, `FPR = 0.00` (16 TP, 0 FP, 10 TN, 0 FN — includes 4 embedded-keyword paraphrased attacks).
+- **Injection detector alone (`injection_risk_score`):** `12/13` (`0.9231` recall, up from `6/9 = 0.6667`).
 
+### 4. End-to-End FastAPI Latency & SQL Reduction
+Measured with `python scripts/benchmark_perf.py` (isolated temp SQLite, full `SecurityMiddleware` + CSRF + gzip, warm thread pool):
 
-## Challenge requirement cross-check — V6.0
+| Endpoint | p50 (ms) | p95 (ms) | SQL Statements | Prior Baseline* |
+|---|---:|---:|---:|---:|
+| `GET /api/workspace/{u}?section=today` | **46.7** | 47.3 | 20 | 570.2 ms |
+| `GET /api/workspace/{u}?section=path` | **25.2** | 26.1 | 14 | 328.6 ms |
+| `GET /api/workspace/{u}?section=learn` | **35.1** | 37.2 | 14 | 559.0 ms |
+| `GET /api/dashboard/{u}` | **21.9** | 22.2 | 13 | — |
+| `GET /api/roadmap/{u}` | **24.3** | 25.9 | 12 | — |
+| `POST /api/ml/readiness/predict` | **6.0** | 6.8 | 3 | — |
 
-Every item in the supplied problem statement is implemented as a working product path:
+*(Note: latest `benchmark_perf.py` run after adding RRF fusion, temporal decay, contrastive explanations, and metrics middleware recorded `today` `47.9 ms`, `path` `28.2 ms`, `learn` `36.1 ms`, `dashboard` `24.6 ms`, `roadmap` `27.4 ms` p50.)*
 
-- **Conversational natural-language goal intake:** “Talk to PathFinder” accepts free-form goals and uses AI + structured follow-up questions to refine intent.
-- **Learner profiling engine:** interests, work preferences, experience level, completed courses / previous learning, learning objectives, study budget, deadline, preferred formats, ideal focus-session length and pace preference.
-- **Recommendation engine:** ranks learning resources using skill evidence, prerequisites, format preference, available time, observed pace and explicit difficulty/usefulness feedback.
-- **Courses + projects + practice + assessments:** the Learn page exposes an adaptive bundle for the next skill rather than a single course card.
-- **Personalized roadmap:** prerequisite DAG, milestones, weekly route, feasibility and next best action.
-- **Explainability:** career cards, Today, resource cards and the Mentor explain why a recommendation exists.
-- **Adaptive feedback loop:** resource feedback changes future ranking; assessment evidence can remove, insert or block learning steps; observed focus sessions cautiously adjust time estimates.
-- **Dashboard:** Today + Path + Progress visualize next action, milestone completion, competency evidence, focus history, assessments and learning patterns.
+*\*Prior baseline from `validation_v7_3.json` (`TestClient`, local SQLite). In micro-profiling the core planner functions before vs. after `UserPlanContext`, SQLite pooling, and regex/credibility memoization: `workspace('learn')` dropped from **1,644.5 ms / 1,224 SQL stmts / 306 conns** to **22.5 ms / 8 SQL stmts / 0 new conns** (**73× faster, 153× fewer queries**).*
 
-Additional differentiators beyond the base brief include dynamic career discovery, career comparison, multi-provider AI fallback, AI-authored lessons, rubric-gated open-response tutoring, evidence-state modelling, AI-generated skill checks, interactive competency graphs, prior-learning import and route rerouting.
+### 5. OULAD Readiness Artifact (`models/oulad_readiness_v1.json`)
+Group holdout by module-presentation (`25,722` train / `6,871` test, positive rate `0.4797`, raw OULAD archive not bundled):
+- **ROC-AUC:** `0.7370` · **Accuracy:** `0.6567` · **Balanced Accuracy:** `0.6563` · **Brier Score:** `0.2104`
+- Top standardized feature weights: `early_assessment_mean (+0.4077)`, `studied_credits (−0.3038)`, `early_assessment_count (+0.1896)`, `previous_attempts (−0.1868)`, `early_submission_lag_days (−0.1362)`.
+- Excluded sensitive features: `age_band`, `disability`, `gender`, `imd_band`, `region`.
 
-## What is actually implemented
+---
 
-### 1. Dynamic career discovery
-- Natural-language learner profile: current skills, interests, preferred work, goals, time budget and horizon.
-- Multi-model AI extracts arbitrary learner signals and can generate career candidates + competency definitions.
-- Optional **ESCO** occupation-taxonomy enrichment provides another live career source.
-- An offline JSON catalog is only a resilience/fallback source; it is **not the product's career boundary**.
-- A completely new career returned by AI/ESCO can be selected even if it has never existed in the repository.
-- Career results show source, skill reuse, biggest gaps and estimated transition effort instead of an unexplained “perfect match” score.
+## Quickstart
 
-### 2. Career comparison
-Compare several directions side by side:
-- current skill overlap;
-- interest/work alignment;
-- missing competencies;
-- estimated learning distance;
-- what would transfer if the learner switched direction.
-
-The exact discovered shortlist is persisted when a career is selected, so future comparisons do not silently collapse back to fallback roles.
-
-### 3. Dynamic competency route
-Selecting any valid career creates a real saved learning model:
-- career competencies;
-- prerequisite DAG;
-- milestones;
-- time ranges;
-- learner interests.
-
-When live AI is available it builds a richer role-specific DAG. Without AI, the validated competencies from the selected career still become a conservative working route.
-
-### 4. Evidence-based learning
-The learner does not receive a giant course list.
-
-**Today** shows one next action. The planner distinguishes:
-- `Verified`
-- `Developing`
-- `Needs evidence`
-- `Not started`
-
-A claimed skill is low-confidence evidence, not mastery.
-
-### 5. AI-guided teaching sessions
-Starting a learning activity now opens a real teaching workflow rather than a progress form.
-
-For each selected resource, a configured AI provider generates and caches a compact micro-course containing:
-- 3–5 ordered, readable concept lessons;
-- multiple short explanatory paragraphs per concept;
-- key points and worked examples;
-- an open-response understanding checkpoint for every concept;
-- an application task;
-- a teach-back task.
-
-The learner cannot simply type text and press “complete.” Each response is sent to a separate AI-evaluation prompt with an explicit rubric. The evaluator returns a score, what was correct, missing/incorrect ideas and a retry hint. The next concept is locked until the current checkpoint is accepted.
-
-Also implemented:
-- background lesson pre-generation and caching;
-- an animated loading/buffer state while course material is being built;
-- persistent private notes;
-- focus timer and pause/resume;
-- route-aware AI coach that can explain and hint but cannot mark a checkpoint as passed;
-- server-side gating so direct API calls cannot bypass required learning checkpoints;
-- completion history.
-
-Passing guided lesson checkpoints still creates only weak supporting evidence. Final competency verification remains separate.
-
-### 6. Assessments
-- **Course/final skill checks are AI-generated only** and are prepared in the background for speed.
-- Route diagnostics may use the repository's validated deterministic bank for fast baseline evidence.
-- Arbitrary competencies introduced by dynamic careers are supported because configured AI providers generate goal-specific questions.
-- Generated questions are schema-validated before use and persisted through the configured storage backend (MongoDB in production, SQLite locally).
-- Answers update skill evidence and can genuinely reroute prerequisites.
-
-PathFinder does **not** manufacture a fake offline course score when live AI is unavailable. It keeps saved learning state and tells the learner that verification is unavailable.
-
-### 7. Adaptive path
-The planner enforces prerequisite ordering independently of the LLM.
-
-New evidence can:
-- remove unnecessary learning;
-- insert remediation;
-- block downstream skills;
-- change the next action;
-- recalculate remaining time;
-- update career comparisons as the learner proves new skills.
-
-### 8. Multi-provider AI
-Supported providers:
-- Google Gemini
-- OpenRouter
-- Groq
-- Ollama
-- generic OpenAI-compatible endpoints
-
-Features:
-- multiple API keys per provider;
-- multiple models per provider;
-- key rotation;
-- model fallback;
-- provider fallback;
-- live model catalog refresh;
-- provider/model selector in the UI;
-- “Test AI route” button;
-- secrets remain on the backend.
-
-Current built-in model pool is only a startup fallback. Provider model catalogs can change, so PathFinder refreshes configured provider catalogs when possible.
-
-### 9. Product UX
-Main navigation is intentionally simple:
-
-**Discover → Compare → Today → Path → Learn → Check-in → Progress → Mentor**
-
-Additional features:
-- interactive skill graph with drag/pan/zoom/hover dependency focus;
-- interactive 3D landing hero using local assets;
-- persistent profile;
-- light/dark switch;
-- Obsidian, Paper, Aurora, Forest and Sand themes;
-- career alternatives visible after selection;
-- AI mentor grounded in the learner's current route.
-
-## Career sources — no fixed role universe
-
-Normal discovery composes candidates from available sources:
-
-1. **Live AI candidate generation** — arbitrary career titles and competencies.
-2. **ESCO live occupation taxonomy** — used in `auto` mode when AI has not already produced a candidate set.
-3. **Offline fallback catalog** — resilience when external services are unavailable.
-
-The fallback catalog lives in `data/career_catalog.json`, not in Python recommender logic. The repository includes an automated test that selects **Spatial Computing Engineer**, a career absent from that catalog, and runs it through the same graph/resources/planner pipeline.
-
-## Configure AI
-
-Copy `.env.example` to `.env` and add any providers you want.
-
-```env
-PATHFINDER_AI_PROVIDER_ORDER=gemini,openrouter,groq,ollama
-
-GEMINI_API_KEYS=your_key_1,your_key_2
-OPENROUTER_API_KEYS=your_key_1,your_key_2
-GROQ_API_KEYS=your_key_1,your_key_2
-
-# Optional live taxonomy mode: auto | always | off
-PATHFINDER_ESCO_MODE=auto
+```bash
+python -m pip install -r requirements-dev.txt
+cp .env.example .env          # optional: add GROQ_API_KEYS, GEMINI_API_KEYS, etc.
+uvicorn app.main:app --reload
 ```
 
-You do not need to fill every provider.
+Open `http://127.0.0.1:8000/app` (or `/app?demo=1` for the pre-seeded rerouting demo).
 
-OpenRouter can use:
+### Additional Capabilities & API Surface
+- **Read-only counterfactual simulator:** `POST /api/plan/{user_id}/what-if` — simulates hypothetical evidence or `days_elapsed` inactivity decay with **zero DB mutation and zero LLM calls**, returning `next_action_changed`, `readiness_delta`, `hours_delta`, `newly_blocked`, `newly_unlocked`, and `contrastive_reason`.
+- **Temporal mastery decay:** `effective_confidence()` applies Ebbinghaus-style exponential decay (`14`-day grace, `90`-day half-life) to confidence only while keeping raw `(alpha, beta)` immutable in storage — downgrading stale skills to `needs_refresh` check-ins.
+- **ML governance & OOD guard:** `POST /api/ml/readiness/predict` flags any feature with `|z| > 4.0` (`prediction_confidence: "low_ood"`), returns `baseline_probability` and plain-English per-feature explanations, and `GET /api/ml/model-card` serves live SHA-256 verification status.
+- **LLMOps & ops observability:** `GET /api/ai/metrics` (bounded ring-buffer latency/provider/error telemetry, zero prompts or secrets) and `GET /api/metrics` (request p50/p95, security-block counters, pluggable `RateLimiterBackend` status).
 
-```env
-OPENROUTER_MODELS=openrouter/free
+### Interview Deep-Dive Evidence Map
+| Likely Question | Backing Implementation & Metric |
+|---|---|
+| *Why not just use a linear blend for retrieval?* | `evaluate_suite.py` proved **RRF (`TF-IDF + BM25`)** beat linear hybrid on all 4 metrics (`P@1 0.625`, `Hit@3 0.750`, `MRR 0.700`, `NDCG@5 0.6826`), so RRF was promoted into `engine.rank_resources`. |
+| *How do you handle forgotten skills?* | `effective_confidence` decays confidence after 14 days (`90d` half-life) without mutating stored `(alpha, beta)`; verified via `days_elapsed=240` in `tests/test_capabilities.py`. |
+| *Can you prove adaptation without calling an LLM?* | `POST /api/plan/{u}/what-if` runs the full DAG planner on an in-memory copy and returns exact before/after diffs (`mutated_db: false`). |
+| *What if an attack embeds course keywords?* | `course_guard.injection_risk_score` pairs regex + meta-exfil + prototype containment; hits `12/13` injection recall and `100%` combined Layer 1 `F1` (`0%` FPR) across 26 cases. |
+| *What if a model input is out of distribution?* | `readiness_predict` rejects `NaN`/`Inf`/`bool` (`422`) and flags `|z| > 4.0` as `low_ood` with exact offending z-scores. |
+| *How would this scale past 1 worker?* | `RateLimiterBackend` protocol isolates `InMemoryLRURateLimiter` for Redis/MongoDB swap-in; DB indexes + partial unique active-session constraints live at the storage layer. |
+
+### Verification & CI
+GitHub Actions (`.github/workflows/ci.yml`) runs:
+
+```bash
+pytest -q                                  # 26 security, race, ML, capability, API & perf tests
+python scripts/security_audit.py           # 19/19 offline security checks
+python scripts/evaluate.py --temp-db       # DAG invariants, rerouting & novel-career checks
+python scripts/evaluate_suite.py           # Retrieval, set-cover, guard & readiness report
+python scripts/benchmark_perf.py           # FastAPI TestClient p50/p95 & SQL count check
 ```
 
-Ollama works locally without a cloud API key if a compatible local model is installed.
+Useful maintenance scripts:
+- `python scripts/build_retrieval_index.py` — rebuilds `data/resource_embeddings.json` (`43/43` vectors; supports optional `--model sentence-transformers/all-MiniLM-L6-v2` with `requirements-ml.txt`).
+- `python scripts/ingest_resources.py` — license- and URL-gated metadata ingestion with SHA-256 audit digests.
+- `python scripts/check_deployment.py` — fail-fast production config/TLS/DB validation.
 
-## Windows startup
+---
 
-### Normal
-Double-click:
-
-```text
-start_windows.bat
-```
-
-The launcher now:
-- acquires a **single-instance lock before doing any work**;
-- refuses rapid duplicate launches;
-- opens the browser only once after the health endpoint responds;
-- uses the existing Python installation immediately when FastAPI/Uvicorn/Pydantic are already available;
-- otherwise creates `.venv` only once;
-- installs requirements only when `requirements.txt` changes;
-- does not use `--reload` in normal mode.
-
-So repeated clicks no longer create stacked servers/browser tabs.
-
-### Development with reload
-
-```text
-start_dev_windows.bat
-```
-
-### Ollama-first
-
-```text
-start_windows_with_ollama.bat
-```
-
-## Manual start
-
-```powershell
-py -m venv .venv
-.\.venv\Scripts\Activate.ps1
-pip install -r requirements.txt
-python -m uvicorn app.main:app
-```
-
-Open `http://127.0.0.1:8000`.
-
-## Storage
-
-The configured persistence backend stores:
-- user profile and learner context (experience, completed courses, objectives, session/pace preferences);
-- career discovery profile;
-- selected direction;
-- discovered career shortlist;
-- dynamic learning model;
-- skill evidence;
-- assessment sessions/questions;
-- resource progress;
-- guided learning sessions;
-- AI-generated lesson content;
-- per-topic learner answers and AI validation feedback;
-- notes/reflections/focus time;
-- activity and AI events.
-
-Database: `data/pathfinder.db`.
-
-## Testing
-
-```powershell
-pip install -r requirements-dev.txt
-pytest -q
-```
-
-Current suite covers:
-- normal career discovery/selection;
-- dynamic career not present in fallback data;
-- dynamic shortlist persistence;
-- evidence preservation when switching careers;
-- planner prerequisite invariants;
-- AI-generated teaching content, response validation and server-side progression gating;
-- guided learning persistence;
-- assessment evidence updates;
-- AI router/model configuration;
-- single-instance launcher lock;
-- frontend contract checks.
-
-Structural evaluation:
-
-```powershell
-$env:PYTHONPATH="."
-python scripts/evaluate.py
-```
-
-The evaluation reports engineering invariants only. It does **not** claim scientifically validated career-fit accuracy or educational outcome improvement.
-
-## Demo vs normal product
-
-`/app?demo=1` is a deliberately seeded judge demo for quickly showing rerouting.
-
-`/app` is the real flow and begins at **Career Discover**. It does not require the learner to choose from a hard-coded list.
-
-## Recommended judge walkthrough
-
-1. Use normal `/app`, not demo.
-2. Describe a mixed profile in natural language.
-3. Show career routes from AI/ESCO/fallback and their source labels.
-4. Compare 2–3 paths and learning distance.
-5. Select one direction.
-6. Show the generated competency graph.
-7. Start the current learning session and use the contextual AI coach.
-8. Complete a check-in and show evidence change.
-9. Show route recalculation and updated career alternatives.
-10. Then optionally use `?demo=1` only for a guaranteed fast failure/reroute showcase.
-
-## Check-in launch behavior
-
-Course/skill **Start Check** is single-instance and AI-generated. Static question banks are never used for course checks. Opening a resource or guided session starts a background pre-generation job; Start Check displays a live buffer screen (route → generation → validation → ready) and automatically opens the questionnaire when the generated set is ready. Repeated clicks reuse the same unfinished assessment session.
-
-
-## Speed-first built-in model pools
-
-When model environment variables are omitted, PathFinder starts with these model pools and can refresh the provider catalog at runtime:
-
-- Gemini: `gemini-3.5-flash-lite`, `gemini-3.1-flash-lite`, `gemini-3.6-flash`, `gemini-3.7-flash`, `gemini-2.5-flash-lite`, `gemini-2.5-flash`
-- Groq: `openai/gpt-oss-20b`, `openai/gpt-oss-120b`, `groq/compound-mini`, `groq/compound`
-- OpenRouter: `openrouter/free` plus discovered free model IDs when a key is configured
-- Ollama: installed local models discovered from `/api/tags`
-
-The default provider order is Groq → Gemini → OpenRouter → Ollama → compatible endpoint, unless `PATHFINDER_AI_PROVIDER_ORDER` overrides it. Multiple configured keys and models are rotated, with automatic fallback on provider/model/key failure.
-
-## Windows launcher behavior
-
-`start_windows_multi_ai.bat` now starts the FastAPI server as a detached background process, shows visible startup progress, waits for `/api/health`, opens `/app` once, and then closes the launcher window. The server keeps running in the background. Re-running the launcher while the app is already healthy simply opens the existing app instead of spawning another server. Runtime logs are written to `logs/server.log`.
-
-
-## V5.4 launcher/health fix
-
-The health endpoint is now deliberately network-free. Earlier builds called the AI status router from `/api/health`; when Ollama was not running, that probe could exceed the launcher's health-request timeout and make a healthy Uvicorn server look dead. `/api/health` now checks only the local FastAPI application state. AI provider status remains available separately at `/api/ai/status`.
-
-If startup really fails, the launcher now prints the last lines of `logs/server.log` directly in the window.
-
-## V5.5 focus-timer fix
-
-The guided learning workspace now clears any existing session interval before a phase re-render. Previously, switching directly between Understand / Practice / Explain / Verify could create multiple `setInterval` clocks that alternated different elapsed values in the same UI. Only one focus clock can now update the session at a time.
-
-## V5.7 — Career intent gate + learning UX
-
-- Explicit career intent is now a relevance gate before transition time is considered.
-- Healthy live AI shortlists are no longer padded with unrelated offline seed careers.
-- Results distinguish Direct matches from Adjacent options.
-- Learning UI now emphasizes one concept at a time: read → answer → AI feedback → continue → final verify.
-- Lesson body, feedback, mentor, and in-course coach typography were increased for readability.
-- Coach answers preserve paragraph/newline formatting.
+## Honest Limitations & Next Steps
+- **Small catalog / proxy retrieval labels:** `resource_catalog.json` holds `43` curated external resources from 24 providers/projects; the OER TF-IDF model was evaluated on title-to-document proxies, not real learner outcome logs.
+- **No neural dense embeddings bundled by default:** Zero-dependency deployment uses hashed TF-IDF; `build_retrieval_index.py` supports SentenceTransformers when `requirements-ml.txt` is installed.
+- **Empty learner-sequence evidence:** `data/prerequisite_evidence.json` ships empty (`0` records), so prerequisite sequencing relies on authored/verified edges rather than mined student telemetry.
+- **Layer 1 guard is deterministic:** Polite paraphrased prompt injections rely on lexical scope gating and Layer 2 LLM system instructions rather than a trained neural injection classifier.
+- **MongoDB tested via mocks locally:** SQLite pooling, unique active-session indexes, and FastAPI endpoints are tested end-to-end; live MongoDB Atlas execution requires a configured `MONGODB_URI` in deployment.

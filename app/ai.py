@@ -1,6 +1,9 @@
 from __future__ import annotations
 
+from collections import deque
+from concurrent.futures import ThreadPoolExecutor
 import json
+import math
 import os
 import re
 import threading
@@ -10,6 +13,7 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 from typing import Any
+from .numutil import finite_clamp as _finite_clamp, parse_bool as _parse_bool, parse_int as _parse_int
 
 
 
@@ -40,18 +44,31 @@ def _extract_json(text: str) -> Any:
     try:
         return json.loads(text)
     except Exception:
-        starts = [x for x in (text.find('{'), text.find('[')) if x >= 0]
-        if not starts:
-            raise ValueError('Model did not return JSON')
-        start = min(starts)
-        for end in range(len(text), start, -1):
-            if text[end - 1] not in '}]':
+        decoder = json.JSONDecoder()
+        for idx, ch in enumerate(text):
+            if ch not in '{[':
                 continue
             try:
-                return json.loads(text[start:end])
-            except Exception:
-                pass
+                obj, end = decoder.raw_decode(text, idx)
+                if isinstance(obj, (dict, list)):
+                    if end < len(text) and text[end] in '}]':
+                        continue
+                    return obj
+            except json.JSONDecodeError:
+                continue
         raise ValueError('Could not parse model JSON')
+
+
+def _sanitize_error(exc: Exception) -> str:
+    if isinstance(exc, urllib.error.HTTPError):
+        return f'HTTP {exc.code}'
+    if isinstance(exc, TimeoutError):
+        return 'request timed out'
+    if isinstance(exc, urllib.error.URLError):
+        return 'upstream connection failed'
+    if isinstance(exc, (json.JSONDecodeError, ValueError)):
+        return 'invalid JSON response'
+    return exc.__class__.__name__
 
 
 def _split(value: str | None) -> list[str]:
@@ -87,8 +104,6 @@ DEFAULT_MODELS: dict[str, list[str]] = {
         'gemini-3.1-flash-lite',
         'gemini-3.6-flash',
         'gemini-3.7-flash',
-        'gemini-2.5-flash-lite',
-        'gemini-2.5-flash',
     ],
     # The free router itself selects from OpenRouter's currently available free pool.
     'openrouter': ['openrouter/free'],
@@ -133,11 +148,67 @@ class AIService:
 
     def __init__(self):
         self._lock = threading.Lock()
+        self._refresh_lock = threading.Lock()
+        self._last_refresh_at = 0.0
+        self._thread_local = threading.local()
         self._rr: dict[str, int] = {}
         self._last_route: dict[str, Any] | None = None
         self._last_errors: list[dict[str, str]] = []
         self._model_cache: dict[str, list[str]] = {}
         self._model_cache_at: dict[str, float] = {}
+        self._cooldown_until: dict[tuple[str, str], float] = {}
+        self._telemetry: deque[dict[str, Any]] = deque(maxlen=500)
+        self.prompt_version = 'v7.5'
+
+    def _record_telemetry(self, *, provider: str, model: str, latency_ms: float, ok: bool, error_kind: str | None = None) -> None:
+        with self._lock:
+            self._telemetry.append({
+                'ts': round(time.time(), 2),
+                'prompt_version': self.prompt_version,
+                'provider': provider,
+                'model': model,
+                'latency_ms': round(latency_ms, 1),
+                'ok': ok,
+                'error_kind': error_kind,
+            })
+
+    def telemetry_summary(self) -> dict[str, Any]:
+        with self._lock:
+            rows = list(self._telemetry)
+        total = len(rows)
+        if not total:
+            return {'prompt_version': self.prompt_version, 'total_calls': 0, 'ok_rate': None, 'p50_ms': None, 'p95_ms': None, 'by_provider': {}, 'errors': {}}
+        lat = sorted(r['latency_ms'] for r in rows)
+        ok_count = sum(1 for r in rows if r['ok'])
+        by_prov: dict[str, dict[str, Any]] = {}
+        errs: dict[str, int] = {}
+        for r in rows:
+            p = by_prov.setdefault(r['provider'], {'calls': 0, 'ok': 0})
+            p['calls'] += 1
+            p['ok'] += int(r['ok'])
+            if r['error_kind']:
+                errs[r['error_kind']] = errs.get(r['error_kind'], 0) + 1
+        return {
+            'prompt_version': self.prompt_version,
+            'total_calls': total,
+            'ok_rate': round(ok_count / total, 4),
+            'p50_ms': round(lat[len(lat) // 2], 1),
+            'p95_ms': round(lat[min(len(lat) - 1, int(len(lat) * 0.95))], 1),
+            'by_provider': by_prov,
+            'errors': errs,
+        }
+
+    def last_route(self) -> dict[str, Any]:
+        """Return the route used by the current thread's most recent AI call."""
+        local = getattr(self._thread_local, 'last_route', None)
+        if local:
+            return dict(local)
+        with self._lock:
+            return dict(self._last_route) if self._last_route else {}
+
+    def _record_error(self, provider: str, model: str, err: str) -> None:
+        with self._lock:
+            self._last_errors = (self._last_errors + [{'provider': provider, 'model': model, 'error': err[:120]}])[-5:]
 
     # ---------- configuration ----------
     def _config(self) -> dict[str, dict[str, Any]]:
@@ -272,15 +343,24 @@ class AIService:
                 self._model_cache_at[provider] = time.time()
                 return list(unique)
         except Exception as e:
-            self._last_errors = (self._last_errors + [{'provider': provider, 'model': 'catalog', 'error': str(e)[:280]}])[-5:]
+            self._record_error(provider, 'catalog', _sanitize_error(e))
         return list(cfg.get('models') or [])
 
     def refresh_catalog(self) -> dict:
-        cfgs = self._config()
-        for provider in ('gemini', 'openrouter', 'groq', 'ollama'):
-            cfg = cfgs.get(provider) or {}
-            if provider == 'ollama' or cfg.get('keys'):
-                self._discover_models(provider, force=True)
+        if not self._refresh_lock.acquire(blocking=False):
+            return self.status()
+        try:
+            now = time.monotonic()
+            if now - self._last_refresh_at < 30.0:
+                return self.status()
+            cfgs = self._config()
+            targets = [p for p in ('gemini', 'openrouter', 'groq', 'ollama') if p == 'ollama' or (cfgs.get(p) or {}).get('keys')]
+            if targets:
+                with ThreadPoolExecutor(max_workers=min(4, len(targets))) as ex:
+                    list(ex.map(lambda p: self._discover_models(p, force=True), targets))
+            self._last_refresh_at = time.monotonic()
+        finally:
+            self._refresh_lock.release()
         return self.status()
 
     def _available(self, provider: str, cfg: dict[str, Any]) -> bool:
@@ -308,7 +388,9 @@ class AIService:
                 'free_hint': cfg.get('free_hint', ''),
             })
         available = any(p['configured'] for p in providers)
-        last = self._last_route or {}
+        with self._lock:
+            last = dict(self._last_route) if self._last_route else {}
+            recent = list(self._last_errors[-3:])
         default = next((p for p in providers if p['configured']), None)
         return {
             'available': available,
@@ -317,8 +399,8 @@ class AIService:
             'mode': 'live AI' if available else 'planner fallback',
             'strategy': 'multi-provider fallback + key/model rotation',
             'providers': providers,
-            'last_route': self._last_route,
-            'recent_errors': self._last_errors[-3:],
+            'last_route': last or None,
+            'recent_errors': recent,
         }
 
     # ---------- low-level requests ----------
@@ -329,7 +411,7 @@ class AIService:
         with urllib.request.urlopen(req, timeout=timeout) as r:
             return json.loads(r.read().decode('utf-8'))
 
-    def _call_gemini(self, key: str, model: str, system: str, user: str) -> str:
+    def _call_gemini(self, key: str, model: str, system: str, user: str, timeout: float = 12.0) -> str:
         cfg = self._config()['gemini']
         endpoint = f"{cfg['url']}/models/{urllib.parse.quote(model, safe='-_.')}:generateContent"
         payload = {
@@ -337,7 +419,7 @@ class AIService:
             'contents': [{'role': 'user', 'parts': [{'text': user}]}],
             'generationConfig': {'temperature': 0.2, 'responseMimeType': 'application/json'},
         }
-        data = self._http_json(endpoint, payload, {'Content-Type': 'application/json', 'x-goog-api-key': key})
+        data = self._http_json(endpoint, payload, {'Content-Type': 'application/json', 'x-goog-api-key': key}, timeout=timeout)
         candidates = data.get('candidates') or []
         if not candidates:
             raise RuntimeError('Gemini returned no candidates')
@@ -348,7 +430,7 @@ class AIService:
         return text
 
     def _call_openai_chat(self, base: str, key: str, model: str, system: str, user: str,
-                          extra_headers: dict[str, str] | None = None) -> str:
+                          extra_headers: dict[str, str] | None = None, timeout: float = 12.0) -> str:
         endpoint = base.rstrip('/')
         if not endpoint.endswith('/chat/completions'):
             endpoint += '/chat/completions'
@@ -362,28 +444,29 @@ class AIService:
                 {'role': 'user', 'content': user},
             ],
         }
-        data = self._http_json(endpoint, payload, headers)
+        data = self._http_json(endpoint, payload, headers, timeout=timeout)
         choices = data.get('choices') or []
         if not choices:
             raise RuntimeError('Provider returned no choices')
         return str(choices[0].get('message', {}).get('content', '')).strip()
 
-    def _call_openrouter(self, key: str, model: str, system: str, user: str) -> str:
+    def _call_openrouter(self, key: str, model: str, system: str, user: str, timeout: float = 12.0) -> str:
         return self._call_openai_chat(
             self._config()['openrouter']['url'], key, model, system, user,
-            {'HTTP-Referer': os.getenv('LEARNFLOW_PUBLIC_URL', 'http://localhost:8000'), 'X-Title': 'LearnFlow AI'}
+            {'HTTP-Referer': os.getenv('LEARNFLOW_PUBLIC_URL', 'http://localhost:8000'), 'X-Title': 'LearnFlow AI'},
+            timeout=timeout,
         )
 
-    def _call_groq(self, key: str, model: str, system: str, user: str) -> str:
-        return self._call_openai_chat(self._config()['groq']['url'], key, model, system, user)
+    def _call_groq(self, key: str, model: str, system: str, user: str, timeout: float = 12.0) -> str:
+        return self._call_openai_chat(self._config()['groq']['url'], key, model, system, user, timeout=timeout)
 
-    def _call_compatible(self, key: str, model: str, system: str, user: str) -> str:
+    def _call_compatible(self, key: str, model: str, system: str, user: str, timeout: float = 12.0) -> str:
         cfg = self._config()['openai_compatible']
         if not cfg['url']:
             raise RuntimeError('No compatible endpoint URL configured')
-        return self._call_openai_chat(cfg['url'], key, model, system, user)
+        return self._call_openai_chat(cfg['url'], key, model, system, user, timeout=timeout)
 
-    def _call_ollama(self, model: str, system: str, user: str) -> str:
+    def _call_ollama(self, model: str, system: str, user: str, timeout: float = 12.0) -> str:
         cfg = self._config()['ollama']
         if not model:
             models = self._ollama_models(cfg['url'])
@@ -400,7 +483,7 @@ class AIService:
             ],
             'options': {'temperature': 0.2},
         }
-        data = self._http_json(cfg['url'].rstrip('/') + '/api/chat', payload, {'Content-Type': 'application/json'})
+        data = self._http_json(cfg['url'].rstrip('/') + '/api/chat', payload, {'Content-Type': 'application/json'}, timeout=timeout)
         return str(data.get('message', {}).get('content', '')).strip()
 
     def _rotated(self, provider: str, items: list[str]) -> list[str]:
@@ -437,6 +520,21 @@ class AIService:
                 for key in keys:
                     yield provider, key, model
 
+    def _invoke_provider(self, provider: str, key: str, model: str, system: str, user: str, timeout: float) -> str:
+        dispatch = {
+            'gemini': lambda: self._call_gemini(key, model, system, user, timeout=timeout),
+            'openrouter': lambda: self._call_openrouter(key, model, system, user, timeout=timeout),
+            'groq': lambda: self._call_groq(key, model, system, user, timeout=timeout),
+            'ollama': lambda: self._call_ollama(model, system, user, timeout=timeout),
+        }
+        fn = dispatch.get(provider)
+        return fn() if fn is not None else self._call_compatible(key, model, system, user, timeout=timeout)
+
+    def _should_cooldown(self, exc: Exception) -> bool:
+        if isinstance(exc, urllib.error.HTTPError):
+            return exc.code in {429, 500, 502, 503, 504}
+        return isinstance(exc, (TimeoutError, urllib.error.URLError))
+
     def call_json(self, system: str, user: str, preferred_provider: str | None = None,
                   preferred_model: str | None = None) -> Any:
         security_prefix = (
@@ -448,31 +546,39 @@ class AIService:
         if (os.getenv('PATHFINDER_AI_PROVIDER') or os.getenv('LEARNFLOW_AI_PROVIDER') or '').strip().lower() in {'off', 'none', 'disabled'}:
             raise RuntimeError('AI is disabled')
         errors = []
+        deadline = time.monotonic() + float(os.getenv('PATHFINDER_AI_DEADLINE_SECONDS', '25'))
         for provider, key, model in self._candidates(preferred_provider, preferred_model):
+            now = time.monotonic()
+            remaining = deadline - now
+            if remaining <= 0.5:
+                errors.append({'provider': provider, 'model': model, 'error': 'deadline exceeded'})
+                break
+            with self._lock:
+                cool_until = self._cooldown_until.get((provider, model), 0.0)
+            if cool_until > now:
+                continue
+            per_call = min(12.0, max(1.0, remaining))
+            t0 = time.perf_counter()
             try:
-                if provider == 'gemini':
-                    text = self._call_gemini(key, model, system, user)
-                elif provider == 'openrouter':
-                    text = self._call_openrouter(key, model, system, user)
-                elif provider == 'groq':
-                    text = self._call_groq(key, model, system, user)
-                elif provider == 'ollama':
-                    text = self._call_ollama(model, system, user)
-                else:
-                    text = self._call_compatible(key, model, system, user)
+                text = self._invoke_provider(provider, key, model, system, user, per_call)
                 obj = _extract_json(text)
-                self._last_route = {'provider': provider, 'model': model}
-                self._last_errors = errors[-4:]
+                self._record_telemetry(provider=provider, model=model, latency_ms=(time.perf_counter() - t0) * 1000.0, ok=True)
+                route = {'provider': provider, 'model': model}
+                self._thread_local.last_route = route
+                with self._lock:
+                    self._last_route = route
+                    self._last_errors = errors[-4:]
+                    self._cooldown_until.pop((provider, model), None)
                 return obj
-            except urllib.error.HTTPError as e:
-                try:
-                    detail = e.read().decode('utf-8', 'ignore')[:260]
-                except Exception:
-                    detail = str(e)
-                errors.append({'provider': provider, 'model': model, 'error': f'HTTP {e.code}: {detail}'})
             except Exception as e:
-                errors.append({'provider': provider, 'model': model, 'error': str(e)[:280]})
-        self._last_errors = errors[-5:]
+                safe_err = _sanitize_error(e)
+                self._record_telemetry(provider=provider, model=model, latency_ms=(time.perf_counter() - t0) * 1000.0, ok=False, error_kind=safe_err)
+                if self._should_cooldown(e):
+                    with self._lock:
+                        self._cooldown_until[(provider, model)] = time.monotonic() + 30.0
+                errors.append({'provider': provider, 'model': model, 'error': safe_err})
+        with self._lock:
+            self._last_errors = errors[-5:]
         if errors:
             raise RuntimeError('All configured AI routes failed. Last error: ' + errors[-1]['error'])
         raise RuntimeError('No live AI provider is configured')
@@ -483,8 +589,8 @@ class AIService:
             'Return exactly this JSON object: {"ok": true, "message": "LearnFlow AI route is working"}',
             preferred_provider, preferred_model,
         )
-        route = self._last_route or {}
-        return {'ok': bool(obj.get('ok', True)) if isinstance(obj, dict) else True, 'route': route, 'response': obj}
+        route = self.last_route()
+        return {'ok': _parse_bool(obj.get('ok', True)) if isinstance(obj, dict) else True, 'route': route, 'response': obj}
 
     # ---------- product AI ----------
     def analyze_goal(self, message: str, known_roles: dict, preferred_provider: str | None = None,
@@ -696,8 +802,8 @@ Schema: {"score":integer,"can_proceed":boolean,"summary":string,"correct_points"
             'rubric':step.get('rubric') or [],'learner_response':response,
         }
         data=self.call_json(system,json.dumps(payload),preferred_provider,preferred_model)
-        score=max(0,min(100,int(data.get('score',0))))
-        proceed=bool(data.get('can_proceed')) and score>=75
+        score=_parse_int(data.get('score',0),0,100,default=0)
+        proceed=_parse_bool(data.get('can_proceed')) and score>=75
         return {
             'score':score,'can_proceed':proceed,
             'summary':str(data.get('summary','')).strip()[:700],
@@ -745,15 +851,10 @@ Schema: {"questions":[{"difficulty":1,"prompt":string,"options":[string,string,s
             if any(not x for x in opts) or len({x.casefold() for x in opts}) != 4:
                 return None
             try:
-                ans = int(q.get('answer', -1))
-            except Exception:
+                ans = _parse_int(q.get('answer', -1), 0, 3)
+            except ValueError:
                 return None
-            if ans not in range(4):
-                return None
-            try:
-                difficulty = max(1, min(3, int(q.get('difficulty', 2))))
-            except Exception:
-                difficulty = 2
+            difficulty = _parse_int(q.get('difficulty', 2), 1, 3, default=2)
             explanation = str(q.get('explanation', '')).strip()
             if len(explanation) < 4:
                 return None
@@ -914,13 +1015,13 @@ def validate_goal_model(obj: dict, known_roles: dict) -> dict:
         if not name or name in names:
             continue
         names.add(name)
-        low = max(.25, min(40.0, float(raw.get('hours_low', 2))))
-        high = max(low, min(80.0, float(raw.get('hours_high', max(3, low + 2)))))
+        low = _finite_clamp(raw.get('hours_low', 2), 2.0, .25, 40.0)
+        high = max(low, _finite_clamp(raw.get('hours_high', max(3, low + 2)), max(3.0, low + 2.0), low, 80.0))
         skills.append({
             'name': name,
             'description': str(raw.get('description', '')).strip()[:300] or f'Core competency in {name}.',
             'target': raw.get('target') if raw.get('target') in target_ok else 'strong',
-            'importance': max(1, min(3, int(raw.get('importance', 2)))),
+            'importance': _parse_int(raw.get('importance', 2), 1, 3, default=2),
             'hours_low': round(low, 1), 'hours_high': round(high, 1),
             'evidence': raw.get('evidence') if raw.get('evidence') in evidence_ok else 'none',
         })
@@ -962,13 +1063,27 @@ def validate_goal_model(obj: dict, known_roles: dict) -> dict:
         chunk = max(1, (len(ordered) + 2) // 3)
         for i in range(0, len(ordered), chunk):
             milestones.append({'title': f'Milestone {len(milestones)+1}', 'skills': ordered[i:i+chunk]})
+    raw_wh = obj.get('weekly_hours')
+    weekly_hours = None
+    if raw_wh is not None and not isinstance(raw_wh, bool):
+        try:
+            wh_num = float(raw_wh)
+            if math.isfinite(wh_num):
+                weekly_hours = max(0.5, min(80.0, wh_num))
+        except (TypeError, ValueError):
+            weekly_hours = None
+    raw_dw = obj.get('deadline_weeks')
+    try:
+        deadline_weeks = _parse_int(raw_dw, 1, 156) if raw_dw is not None else None
+    except ValueError:
+        deadline_weeks = None
     return {
         'goal_title': str(obj.get('goal_title', 'Learning goal')).strip()[:100],
         'goal_summary': str(obj.get('goal_summary', '')).strip()[:600],
         'domain': str(obj.get('domain', 'General')).strip()[:80],
         'matched_seed_role': matched,
-        'weekly_hours': obj.get('weekly_hours'),
-        'deadline_weeks': obj.get('deadline_weeks'),
+        'weekly_hours': weekly_hours,
+        'deadline_weeks': deadline_weeks,
         'preferred_formats': [x for x in obj.get('preferred_formats', []) if x in {'interactive', 'project', 'practice', 'reading', 'video'}][:4] or ['interactive', 'project'],
         'interests': [str(x).strip()[:80] for x in obj.get('interests', []) if str(x).strip()][:6],
         'skills': skills,

@@ -4,11 +4,23 @@ These checks validate engineering invariants only. They do not claim real-world
 career-fit accuracy or improved learning outcomes.
 """
 from __future__ import annotations
-import json, random
+import argparse, json, random, shutil, sys, tempfile
 from pathlib import Path
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
 from app import db
 from app.engine import seed_claim, build_plan, apply_evidence, resources_for_user
 from app.career_dynamic import statement_profile, rank_candidates, load_bootstrap, candidate_to_goal, validate_candidate
+
+ap = argparse.ArgumentParser()
+ap.add_argument('--temp-db', action='store_true', help='Run against an isolated temporary SQLite DB')
+args = ap.parse_args()
+_tmpdir = None
+if args.temp_db:
+    _tmpdir = Path(tempfile.mkdtemp(prefix='pf_eval_'))
+    db.close_db()
+    db.DB_PATH = _tmpdir / 'eval.db'
 
 random.seed(42)
 results={};uids=[]
@@ -59,7 +71,14 @@ try:
     })
     install_career(uid,career,7,18)
     model=db.get_learning_model(uid)['model']
-    model['edges']=[{'from':'Probability Reasoning','to':'Statistical Inference'},{'from':'Statistical Inference','to':'Predictive Modeling'},{'from':'Python Foundations','to':'Predictive Modeling'}]
+    edges=[{'from':'Probability Reasoning','to':'Statistical Inference'},{'from':'Statistical Inference','to':'Predictive Modeling'},{'from':'Python Foundations','to':'Predictive Modeling'}]
+    model['edges']=edges
+    # First confirm unverified novel edges remain display-only under authored_or_verified_only policy.
+    db.save_learning_model(uid,career['label'],career['description'],career['family'],model,'eval-dynamic')
+    from app.engine import get_learning_spec
+    unverified_display_only = len(get_learning_spec(uid)['edges']) == 0
+    # Then attach independent verifier acceptance so the verified DAG drives rerouting.
+    model['edge_verification']=[{**e,'keep':True,'confidence':0.9,'rationale':'verified prerequisite for eval'} for e in edges]
     db.save_learning_model(uid,career['label'],career['description'],career['family'],model,'eval-dynamic')
     for s in ('Python Foundations','Probability Reasoning'):
         seed_claim(uid,s,.88)
@@ -69,6 +88,7 @@ try:
     after=build_plan(uid)
     names=[x['skill'] for x in after['items']]
     results['adaptation_case']={
+        'unverified_edges_stay_display_only':unverified_display_only,
         'prerequisite_precedes_dependent':names.index('Probability Reasoning')<names.index('Statistical Inference'),
         'next_after_failure':after['next_action']['skill'] if after['next_action'] else None,
         'route_changed':before['next_action']['skill']!=after['next_action']['skill'] if before['next_action'] and after['next_action'] else True,
@@ -109,6 +129,9 @@ try:
     results['career_discovery_benchmark']={'cases':details,'top3_family_hit_rate':round(hits/len(benchmark),3)}
 finally:
     for uid in uids:db.clear_user(uid)
+    if _tmpdir is not None:
+        db.close_db()
+        shutil.rmtree(_tmpdir, ignore_errors=True)
 
 out=Path(__file__).resolve().parent.parent/'evaluation_results.json'
 out.write_text(json.dumps(results,indent=2),encoding='utf-8')

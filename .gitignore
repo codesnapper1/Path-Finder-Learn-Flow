@@ -29,10 +29,9 @@ data/*.db-shm
 logs/
 *.log
 .DS_Store
+.pathfinder.lock
 *.json
-# Local-only project utilities and validation material
-tests/
-.github/
+# Local-only project utilities
 *.bat
 *.md
 !README.md

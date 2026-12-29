@@ -1,5 +1,5 @@
 from pydantic import BaseModel, Field
-from typing import List, Dict, Optional
+from typing import Any, List, Dict, Optional
 
 class SessionBootstrapIn(BaseModel):
     legacy_user_id: Optional[str] = Field(default=None, max_length=80)
@@ -128,6 +128,22 @@ class CareerDiscoverIn(BaseModel):
 class CareerCompareIn(CareerDiscoverIn):
     career_ids: List[str] = Field(default_factory=list)
     careers: List[Dict] = Field(default_factory=list)
+
+class ReadinessPredictIn(BaseModel):
+    features: Dict[str, Any]
+
+
+class WhatIfEventIn(BaseModel):
+    skill: str = Field(min_length=1, max_length=100)
+    score: float = Field(default=1.0, ge=0.0, le=1.0)
+    weight: float = Field(default=1.5, ge=0.1, le=3.0)
+    repeat: int = Field(default=1, ge=1, le=10)
+
+
+class WhatIfRequestIn(BaseModel):
+    events: List[WhatIfEventIn] = Field(default_factory=list, max_length=20)
+    days_elapsed: float = Field(default=0.0, ge=0.0, le=3650.0)
+
 
 class CareerSelectIn(BaseModel):
     user_id: str

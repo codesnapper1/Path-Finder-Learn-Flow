@@ -4,6 +4,7 @@
   "prerequisite_violation_rate": 0.0,
   "route_backed_resource_rate": 1.0,
   "adaptation_case": {
+    "unverified_edges_stay_display_only": true,
     "prerequisite_precedes_dependent": true,
     "next_after_failure": "Probability Reasoning",
     "route_changed": true

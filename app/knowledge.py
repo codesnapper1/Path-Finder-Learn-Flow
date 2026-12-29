@@ -84,6 +84,21 @@ def clear_caches():
     skill_rows.cache_clear(); skill_map.cache_clear(); prerequisite_edges.cache_clear()
     prerequisite_evidence.cache_clear(); prerequisite_promotions.cache_clear(); resource_catalog.cache_clear()
     source_registry.cache_clear(); dataset_manifest.cache_clear()
+    try:
+        from .credibility import clear_credibility_cache
+        clear_credibility_cache()
+    except Exception:
+        pass
+    try:
+        from .engine import clear_engine_caches
+        clear_engine_caches()
+    except Exception:
+        pass
+    try:
+        from .retrieval import reset_index
+        reset_index()
+    except Exception:
+        pass
 
 
 def knowledge_status() -> dict:

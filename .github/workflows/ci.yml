@@ -1,0 +1,28 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  test-audit-eval:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: pip install -r requirements-dev.txt
+      - name: Run regression & security tests
+        run: pytest -q
+      - name: Run offline security audit
+        run: python scripts/security_audit.py
+      - name: Run structural planner evaluation (isolated temp DB)
+        run: python scripts/evaluate.py --temp-db
+      - name: Run ablation & guardrail suite
+        run: python scripts/evaluate_suite.py
+      - name: Run FastAPI TestClient performance benchmark
+        run: python scripts/benchmark_perf.py

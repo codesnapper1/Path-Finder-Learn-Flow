@@ -1,9 +1,9 @@
 from __future__ import annotations
-import json, re, math, hashlib, urllib.parse, urllib.request
-from concurrent.futures import ThreadPoolExecutor, as_completed
+import json, re, hashlib, urllib.parse, urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-from typing import Any
 from .knowledge import knowledge_mode
+from .numutil import finite_clamp as _finite_clamp
 
 ROOT = Path(__file__).resolve().parent.parent
 BOOTSTRAP = ROOT / 'data' / 'career_catalog.json'
@@ -44,8 +44,8 @@ def validate_candidate(raw: dict, source_default='dynamic') -> dict:
         if not name or any(x['name'].lower()==name.lower() for x in skills): continue
         target=str(s.get('target','strong'))
         if target not in {'working','strong','advanced'}: target='strong'
-        lo=max(.25,min(30,float(s.get('hours_low',3))))
-        hi=max(lo,min(60,float(s.get('hours_high',max(5,lo+2)))))
+        lo = _finite_clamp(s.get('hours_low', 3), 3.0, .25, 30.0)
+        hi = max(lo, _finite_clamp(s.get('hours_high', max(5, lo + 2)), max(5.0, lo + 2.0), lo, 60.0))
         skills.append({'name':name,'description':str(s.get('description') or f'Practical {name} capability for {label}.')[:300],
                        'target':target,'importance':max(1,min(3,int(s.get('importance',2)))),'hours_low':round(lo,1),'hours_high':round(hi,1)})
     if not skills: raise ValueError('career needs skills')
@@ -249,18 +249,18 @@ class ESCOClient:
             if label: out.append({'label':str(label),'source':'esco','source_uri':str(uri),'description':str(x.get('description') or '')})
         return out
     def candidates(self,text:str,limit=6):
-        """Resolve a small ESCO candidate set concurrently so taxonomy enrichment does not serialize network latency."""
+        """Resolve a small ESCO candidate set concurrently while preserving search relevance order."""
         items=self.search(text,limit)
         if not items:return []
-        out=[]
+        ordered: list[dict | None] = [None] * len(items)
         with ThreadPoolExecutor(max_workers=min(4,len(items))) as ex:
-            futs={ex.submit(self.to_candidate,item):item for item in items}
-            for fut in as_completed(futs):
+            futs=[(idx, ex.submit(self.to_candidate,item)) for idx,item in enumerate(items)]
+            for idx,fut in futs:
                 try:
                     c=fut.result()
-                    if c:out.append(c)
+                    if c:ordered[idx]=c
                 except Exception:pass
-        return out[:limit]
+        return [c for c in ordered if c is not None][:limit]
 
     def occupation(self,uri:str):
         if not uri:return None

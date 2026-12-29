@@ -10,9 +10,13 @@ from datetime import date, datetime
 from functools import lru_cache
 import json
 from pathlib import Path
+import threading
 from urllib.parse import quote_plus, urlparse
 
 DATA = Path(__file__).resolve().parents[1] / "data"
+_SCORE_CACHE_LOCK = threading.Lock()
+_SCORE_CACHE: dict[tuple, dict] = {}
+_MAX_SCORE_CACHE = 4096
 
 AUTHORITY = {
     "official_documentation": 1.0,
@@ -89,7 +93,61 @@ def _rights(resource: dict, source: dict | None) -> tuple[float, str, str]:
     return .5, "unknown", "License evidence missing"
 
 
+def _score_cache_key(r: dict) -> tuple | None:
+    rid = r.get("id")
+    if not rid:
+        return None
+    return (
+        date.today().isoformat(),
+        str(rid),
+        str(r.get("source_type") or ""),
+        str(r.get("provider_id") or ""),
+        str(r.get("provider") or ""),
+        str(r.get("url") or ""),
+        str(r.get("title") or ""),
+        str(r.get("description") or ""),
+        str(r.get("dataset_id") or ""),
+        str(r.get("license_id") or ""),
+        bool(r.get("license_verified")),
+        str(r.get("access_mode") or ""),
+        str(r.get("checked_at") or ""),
+        str(r.get("format") or ""),
+        str(r.get("duration_hours") or ""),
+        str(r.get("difficulty") or ""),
+        str(r.get("cost") or ""),
+        bool(r.get("official_domain")),
+        bool(r.get("provider_verified")),
+        str(r.get("quality", r.get("quality_prior", ""))),
+        str(r.get("quality_basis") or ""),
+        tuple(r.get("skills_taught") or ()),
+        r.get("skills_required") is not None,
+    )
+
+
+def clear_credibility_cache() -> None:
+    source_registry.cache_clear()
+    with _SCORE_CACHE_LOCK:
+        _SCORE_CACHE.clear()
+
+
 def score_resource(resource: dict) -> dict:
+    r = resource or {}
+    key = _score_cache_key(r)
+    if key is not None:
+        with _SCORE_CACHE_LOCK:
+            hit = _SCORE_CACHE.get(key)
+            if hit is not None:
+                return hit
+    result = _compute_score_resource(r)
+    if key is not None:
+        with _SCORE_CACHE_LOCK:
+            if len(_SCORE_CACHE) >= _MAX_SCORE_CACHE:
+                _SCORE_CACHE.clear()
+            _SCORE_CACHE[key] = result
+    return result
+
+
+def _compute_score_resource(resource: dict) -> dict:
     r = resource or {}
     generated = str(r.get("source_type") or "unknown") == "pathfinder_generated"
     source = source_for_resource(r)

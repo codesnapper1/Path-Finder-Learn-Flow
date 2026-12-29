@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import hashlib
 import json
 import os
 import sqlite3
@@ -14,6 +13,10 @@ DB_PATH = Path(__file__).resolve().parent.parent / "data" / "pathfinder.db"
 _MONGO_CLIENT = None
 _MONGO_DB = None
 _MONGO_LOCK = threading.Lock()
+_SQLITE_TLS = threading.local()
+_SQLITE_CONNS_LOCK = threading.Lock()
+_SQLITE_CONNS: set[sqlite3.Connection] = set()
+_SQLITE_WAL_INITIALIZED_PATH: Path | None = None
 
 
 def now_iso() -> str:
@@ -71,14 +74,38 @@ def _mongo_database():
         return _MONGO_DB
 
 
+def _close_sqlite_thread_conn():
+    c = getattr(_SQLITE_TLS, "conn", None)
+    if c is not None:
+        with _SQLITE_CONNS_LOCK:
+            _SQLITE_CONNS.discard(c)
+        try:
+            c.close()
+        except Exception:
+            pass
+        _SQLITE_TLS.conn = None
+        _SQLITE_TLS.path = None
+        _SQLITE_TLS.depth = 0
+
+
 def close_db():
-    global _MONGO_CLIENT, _MONGO_DB
+    global _MONGO_CLIENT, _MONGO_DB, _SQLITE_WAL_INITIALIZED_PATH
     if _MONGO_CLIENT is not None:
         try:
             _MONGO_CLIENT.close()
         finally:
             _MONGO_CLIENT = None
             _MONGO_DB = None
+    _close_sqlite_thread_conn()
+    with _SQLITE_CONNS_LOCK:
+        conns = list(_SQLITE_CONNS)
+        _SQLITE_CONNS.clear()
+    for c in conns:
+        try:
+            c.close()
+        except Exception:
+            pass
+    _SQLITE_WAL_INITIALIZED_PATH = None
 
 
 def check_ready() -> bool:
@@ -95,30 +122,60 @@ def check_ready() -> bool:
     return True
 
 
+def _sqlite_conn() -> sqlite3.Connection:
+    global _SQLITE_WAL_INITIALIZED_PATH
+    c = getattr(_SQLITE_TLS, "conn", None)
+    cached_path = getattr(_SQLITE_TLS, "path", None)
+    if c is None or cached_path != DB_PATH:
+        _close_sqlite_thread_conn()
+        DB_PATH.parent.mkdir(parents=True, exist_ok=True)
+        c = sqlite3.connect(DB_PATH, timeout=10)
+        c.row_factory = sqlite3.Row
+        c.execute("PRAGMA foreign_keys=ON")
+        c.execute("PRAGMA busy_timeout=5000")
+        if _SQLITE_WAL_INITIALIZED_PATH != DB_PATH:
+            c.execute("PRAGMA journal_mode=WAL")
+            _SQLITE_WAL_INITIALIZED_PATH = DB_PATH
+        with _SQLITE_CONNS_LOCK:
+            _SQLITE_CONNS.add(c)
+        _SQLITE_TLS.conn = c
+        _SQLITE_TLS.path = DB_PATH
+        _SQLITE_TLS.depth = 0
+    return c
+
+
 @contextmanager
 def conn():
-    """SQLite compatibility context.
+    """Thread-local pooled SQLite connection context.
 
-    Application code no longer relies on SQL directly, which lets the same product use
-    MongoDB in deployment. This context remains for local tooling/tests that explicitly
-    choose SQLite.
+    Avoids per-query connect/close/mkdir/WAL-PRAGMA overhead while preserving
+    commit/rollback semantics and safe DB_PATH switching in tests.
     """
     if using_mongo():
         raise RuntimeError("Direct SQL connection is unavailable in MongoDB mode")
-    DB_PATH.parent.mkdir(parents=True, exist_ok=True)
-    c = sqlite3.connect(DB_PATH, timeout=10)
-    c.row_factory = sqlite3.Row
-    c.execute("PRAGMA foreign_keys=ON")
-    c.execute("PRAGMA journal_mode=WAL")
-    c.execute("PRAGMA busy_timeout=5000")
+    c = _sqlite_conn()
+    depth = getattr(_SQLITE_TLS, "depth", 0)
+    _SQLITE_TLS.depth = depth + 1
     try:
         yield c
-        c.commit()
+        if depth == 0 and c.in_transaction:
+            c.commit()
+    except sqlite3.OperationalError:
+        if depth == 0:
+            try:
+                if c.in_transaction:
+                    c.rollback()
+            except Exception:
+                pass
+            _close_sqlite_thread_conn()
+        raise
     except Exception:
-        c.rollback()
+        if depth == 0 and c.in_transaction:
+            c.rollback()
         raise
     finally:
-        c.close()
+        if getattr(_SQLITE_TLS, "conn", None) is c:
+            _SQLITE_TLS.depth = depth
 
 
 def _clean(doc: dict | None) -> dict | None:
@@ -142,6 +199,7 @@ def init_db():
         db.activity.create_index([("user_id", 1), ("created_at", -1)])
         db.sessions.create_index("session_id", unique=True)
         db.sessions.create_index([("user_id", 1), ("mode", 1), ("target_skill", 1), ("finished", 1), ("started_at", -1)])
+        db.sessions.create_index([("user_id", 1), ("finished", 1), ("finished_at", -1)])
         db.session_answers.create_index([("session_id", 1), ("question_id", 1)], unique=True)
         db.learning_models.create_index("user_id", unique=True)
         db.generated_questions.create_index("question_id", unique=True)
@@ -153,7 +211,14 @@ def init_db():
         db.learning_content.create_index([("user_id", 1), ("resource_id", 1)], unique=True)
         db.learning_sessions.create_index("session_id", unique=True)
         db.learning_sessions.create_index([("user_id", 1), ("status", 1), ("updated_at", -1)])
+        db.learning_sessions.create_index([("user_id", 1), ("started_at", -1)])
+        db.learning_sessions.create_index(
+            [("user_id", 1), ("resource_id", 1)],
+            unique=True,
+            partialFilterExpression={"status": "active"},
+        )
         db.learning_step_attempts.create_index([("session_id", 1), ("step_id", 1), ("created_at", -1)])
+        db.learning_step_attempts.create_index([("session_id", 1), ("created_at", 1)])
         db.user_accounts.create_index("email", unique=True)
         db.user_accounts.create_index("user_id", unique=True)
         db.app_sessions.create_index("token_hash", unique=True)
@@ -262,6 +327,20 @@ def init_db():
         career_cols = {r[1] for r in c.execute("PRAGMA table_info(career_profiles)").fetchall()}
         if "shortlist" not in career_cols:
             c.execute("ALTER TABLE career_profiles ADD COLUMN shortlist TEXT NOT NULL DEFAULT '[]'")
+        c.executescript("""
+        CREATE INDEX IF NOT EXISTS idx_activity_user_id ON activity(user_id, id DESC);
+        CREATE INDEX IF NOT EXISTS idx_sessions_user_finished ON sessions(user_id, finished, finished_at DESC);
+        CREATE INDEX IF NOT EXISTS idx_sessions_lookup ON sessions(user_id, mode, target_skill, finished, started_at DESC);
+        CREATE INDEX IF NOT EXISTS idx_genq_user_skill ON generated_questions(user_id, skill, created_at DESC);
+        CREATE INDEX IF NOT EXISTS idx_ai_events_user ON ai_events(user_id, id DESC);
+        CREATE INDEX IF NOT EXISTS idx_feedback_user_id ON feedback(user_id, id DESC);
+        CREATE INDEX IF NOT EXISTS idx_lsess_user_status ON learning_sessions(user_id, status, updated_at DESC);
+        CREATE INDEX IF NOT EXISTS idx_lsess_user_started ON learning_sessions(user_id, started_at DESC);
+        CREATE UNIQUE INDEX IF NOT EXISTS idx_lsess_unique_active
+            ON learning_sessions(user_id, resource_id) WHERE status='active';
+        CREATE INDEX IF NOT EXISTS idx_lattempts_sess ON learning_step_attempts(session_id, step_id, id DESC);
+        CREATE INDEX IF NOT EXISTS idx_app_sessions_user ON app_sessions(user_id);
+        """)
 
 
 def row_user(user_id: str):
@@ -312,6 +391,58 @@ def save_state(user_id: str, skill: str, alpha: float, beta: float, evidence_cou
         confidence=excluded.confidence,updated_at=excluded.updated_at""", tuple(doc[k] for k in ("user_id","skill","alpha","beta","evidence_count","confidence","updated_at")))
 
 
+def apply_state_evidence(user_id: str, skill: str, score: float, weight: float, confidence_fn):
+    """Atomically apply Bayesian skill evidence without full-table reads or lost updates."""
+    t = now_iso()
+    if using_mongo():
+        col = _mongo_database().skill_state
+        for _ in range(8):
+            old = col.find_one({"user_id": user_id, "skill": skill})
+            if old is None:
+                a = 1.0 + score * weight
+                b = 1.0 + (1.0 - score) * weight
+                count = 1
+                conf = confidence_fn(a, b, count)
+                doc = {"user_id": user_id, "skill": skill, "alpha": float(a), "beta": float(b),
+                       "evidence_count": count, "confidence": float(conf), "updated_at": t}
+                try:
+                    col.insert_one(doc)
+                    return {"skill": skill, "mastery": round(a / (a + b), 4), "confidence": conf, "evidence_count": count}
+                except Exception as e:
+                    if e.__class__.__name__ == "DuplicateKeyError":
+                        continue
+                    raise
+            old_count = int(old.get("evidence_count") or 0)
+            a = float(old.get("alpha", 1.0)) + score * weight
+            b = float(old.get("beta", 1.0)) + (1.0 - score) * weight
+            count = old_count + 1
+            conf = confidence_fn(a, b, count)
+            res = col.update_one(
+                {"user_id": user_id, "skill": skill, "evidence_count": old_count},
+                {"$set": {"alpha": float(a), "beta": float(b), "evidence_count": count, "confidence": float(conf), "updated_at": t}},
+            )
+            if res.modified_count == 1:
+                return {"skill": skill, "mastery": round(a / (a + b), 4), "confidence": conf, "evidence_count": count}
+        raise RuntimeError("Concurrent evidence update contention; please retry.")
+
+    with conn() as c:
+        if not c.in_transaction:
+            c.execute("BEGIN IMMEDIATE")
+        row = c.execute("SELECT alpha, beta, evidence_count FROM skill_state WHERE user_id=? AND skill=?", (user_id, skill)).fetchone()
+        a = float(row["alpha"]) if row else 1.0
+        b = float(row["beta"]) if row else 1.0
+        count = int(row["evidence_count"]) if row else 0
+        a += score * weight
+        b += (1.0 - score) * weight
+        count += 1
+        conf = confidence_fn(a, b, count)
+        c.execute("""INSERT INTO skill_state(user_id,skill,alpha,beta,evidence_count,confidence,updated_at) VALUES(?,?,?,?,?,?,?)
+        ON CONFLICT(user_id,skill) DO UPDATE SET alpha=excluded.alpha,beta=excluded.beta,evidence_count=excluded.evidence_count,
+        confidence=excluded.confidence,updated_at=excluded.updated_at""",
+                  (user_id, skill, float(a), float(b), count, float(conf), t))
+        return {"skill": skill, "mastery": round(a / (a + b), 4), "confidence": conf, "evidence_count": count}
+
+
 def add_activity(user_id: str, kind: str, title: str, detail: str):
     doc = {"user_id": user_id, "kind": kind, "title": title, "detail": detail, "created_at": now_iso()}
     if using_mongo():
@@ -337,24 +468,47 @@ def progress_map(user_id: str):
     return {r["resource_id"]: dict(r) for r in rows}
 
 
-def set_resource_progress(user_id: str, resource_id: str, status: str, progress: float):
-    t = now_iso(); progress = max(0.0, min(1.0, float(progress)))
+def set_resource_progress(user_id: str, resource_id: str, status: str, progress: float) -> tuple[bool, bool]:
+    """Upsert resource progress atomically. Returns (existed_before, transitioned_to_completed)."""
+    t = now_iso()
+    progress = max(0.0, min(1.0, float(progress)))
     if using_mongo():
         col = _mongo_database().resource_progress
-        old = col.find_one({"user_id": user_id, "resource_id": resource_id}) or {}
-        started = old.get("started_at") or (t if progress > 0 else None)
-        completed = t if status == "completed" else old.get("completed_at")
-        col.update_one({"user_id": user_id, "resource_id": resource_id}, {"$set": {"status": status, "progress": progress,
-                      "started_at": started, "completed_at": completed}, "$setOnInsert": {"user_id": user_id, "resource_id": resource_id}}, upsert=True)
-        return
+        for _ in range(6):
+            old = col.find_one({"user_id": user_id, "resource_id": resource_id})
+            if old is None:
+                doc = {"user_id": user_id, "resource_id": resource_id, "status": status, "progress": progress,
+                       "started_at": t if progress > 0 else None, "completed_at": t if status == "completed" else None}
+                try:
+                    col.insert_one(doc)
+                    return False, status == "completed"
+                except Exception as e:
+                    if e.__class__.__name__ == "DuplicateKeyError":
+                        continue
+                    raise
+            old_status = old.get("status")
+            started = old.get("started_at") or (t if progress > 0 else None)
+            completed = t if status == "completed" else old.get("completed_at")
+            res = col.update_one(
+                {"user_id": user_id, "resource_id": resource_id, "status": old_status},
+                {"$set": {"status": status, "progress": progress, "started_at": started, "completed_at": completed}},
+            )
+            if res.matched_count == 1:
+                return True, (status == "completed" and old_status != "completed")
+        raise RuntimeError("Concurrent resource progress update contention; please retry.")
     with conn() as c:
-        old = c.execute("SELECT * FROM resource_progress WHERE user_id=? AND resource_id=?", (user_id,resource_id)).fetchone()
+        if not c.in_transaction:
+            c.execute("BEGIN IMMEDIATE")
+        old = c.execute("SELECT status, started_at, completed_at FROM resource_progress WHERE user_id=? AND resource_id=?", (user_id, resource_id)).fetchone()
+        existed = old is not None
+        old_status = old["status"] if old else None
         started = old["started_at"] if old and old["started_at"] else (t if progress > 0 else None)
         completed = t if status == "completed" else (old["completed_at"] if old else None)
         c.execute("""INSERT INTO resource_progress(user_id,resource_id,status,progress,started_at,completed_at) VALUES(?,?,?,?,?,?)
         ON CONFLICT(user_id,resource_id) DO UPDATE SET status=excluded.status,progress=excluded.progress,
         started_at=COALESCE(resource_progress.started_at,excluded.started_at),completed_at=excluded.completed_at""",
-                  (user_id,resource_id,status,progress,started,completed))
+                  (user_id, resource_id, status, progress, started, completed))
+        return existed, (status == "completed" and old_status != "completed")
 
 
 def clear_user(user_id: str):
@@ -370,13 +524,6 @@ def clear_user(user_id: str):
             db[name].delete_many({"user_id": user_id})
         return
     with conn() as c:
-        # A prior interrupted local process can leave a WAL-backed SQLite index
-        # inconsistent even while table scans still succeed. Repair the primary
-        # skill index before a reset instead of silently leaving stale evidence.
-        existing_skill_rows=c.execute("SELECT COUNT(*) FROM skill_state NOT INDEXED WHERE user_id=?",(user_id,)).fetchone()[0]
-        indexed_skill_rows=c.execute("SELECT COUNT(*) FROM skill_state WHERE user_id=?",(user_id,)).fetchone()[0]
-        if existing_skill_rows!=indexed_skill_rows:
-            c.execute("REINDEX sqlite_autoindex_skill_state_1")
         assessment_ids=[r[0] for r in c.execute("SELECT session_id FROM sessions WHERE user_id=?",(user_id,)).fetchall()]
         learning_ids=[r[0] for r in c.execute("SELECT session_id FROM learning_sessions WHERE user_id=?",(user_id,)).fetchall()]
         if assessment_ids:
@@ -491,8 +638,13 @@ def create_learning_session(session_id: str, user_id: str, resource_id: str, ski
     with conn() as c:
         old=c.execute("SELECT * FROM learning_sessions WHERE user_id=? AND resource_id=? AND status='active' ORDER BY started_at DESC LIMIT 1",(user_id,resource_id)).fetchone()
         if old:return _learning_session_out(dict(old))
-        c.execute("""INSERT INTO learning_sessions(session_id,user_id,resource_id,skill,phase,notes,reflection,completed_steps,elapsed_seconds,status,started_at,updated_at)
-                     VALUES(?,?,?,?,?,?,?,?,?,?,?,?)""",(session_id,user_id,resource_id,skill,"understand","","","[]",0,"active",t,t))
+        try:
+            c.execute("""INSERT INTO learning_sessions(session_id,user_id,resource_id,skill,phase,notes,reflection,completed_steps,elapsed_seconds,status,started_at,updated_at)
+                         VALUES(?,?,?,?,?,?,?,?,?,?,?,?)""",(session_id,user_id,resource_id,skill,"understand","","","[]",0,"active",t,t))
+        except sqlite3.IntegrityError:
+            old=c.execute("SELECT * FROM learning_sessions WHERE user_id=? AND resource_id=? AND status='active' ORDER BY started_at DESC LIMIT 1",(user_id,resource_id)).fetchone()
+            if old:return _learning_session_out(dict(old))
+            raise
     return get_learning_session(session_id)
 
 
@@ -518,25 +670,45 @@ def active_learning_session(user_id: str):
 
 
 def update_learning_session(session_id: str, *, notes=None, reflection=None, phase=None, elapsed_seconds=None, completed_steps=None):
-    current=get_learning_session(session_id)
-    if not current:return None
-    values={"notes":current["notes"] if notes is None else notes,"reflection":current["reflection"] if reflection is None else reflection,
-            "phase":current["phase"] if phase is None else phase,"elapsed_seconds":current["elapsed_seconds"] if elapsed_seconds is None else int(elapsed_seconds),
-            "completed_steps":current["completed_steps"] if completed_steps is None else list(completed_steps),"updated_at":now_iso()}
-    if using_mongo():_mongo_database().learning_sessions.update_one({"session_id":session_id},{"$set":values});return get_learning_session(session_id)
-    with conn() as c:c.execute("UPDATE learning_sessions SET notes=?,reflection=?,phase=?,elapsed_seconds=?,completed_steps=?,updated_at=? WHERE session_id=?",
-        (values["notes"],values["reflection"],values["phase"],values["elapsed_seconds"],json.dumps(values["completed_steps"]),values["updated_at"],session_id))
+    """Partial update touching only supplied columns so concurrent autosaves never clobber phase/steps."""
+    fields: dict[str, Any] = {"updated_at": now_iso()}
+    for col, val in (("notes", notes), ("reflection", reflection), ("phase", phase)):
+        if val is not None:
+            fields[col] = val
+    if elapsed_seconds is not None:
+        fields["elapsed_seconds"] = int(elapsed_seconds)
+    if completed_steps is not None:
+        fields["completed_steps"] = list(completed_steps)
+    if using_mongo():
+        _mongo_database().learning_sessions.update_one({"session_id": session_id}, {"$set": fields})
+    else:
+        sql_fields = {k: (json.dumps(v) if k == "completed_steps" else v) for k, v in fields.items()}
+        cols = ", ".join(f"{k}=?" for k in sql_fields)
+        with conn() as c:
+            c.execute(f"UPDATE learning_sessions SET {cols} WHERE session_id=?", (*sql_fields.values(), session_id))
     return get_learning_session(session_id)
+
+
+def complete_learning_session_once(session_id: str, confidence_after=None, reflection=None) -> tuple[dict | None, bool]:
+    """Atomically mark a learning session completed. Returns (session_doc, transitioned)."""
+    t = now_iso()
+    fields: dict[str, Any] = {"status": "completed", "confidence_after": confidence_after, "completed_at": t, "updated_at": t}
+    if reflection is not None:
+        fields["reflection"] = reflection
+    if using_mongo():
+        res = _mongo_database().learning_sessions.update_one(
+            {"session_id": session_id, "status": {"$ne": "completed"}}, {"$set": fields}
+        )
+        return get_learning_session(session_id), res.modified_count == 1
+    cols = ", ".join(f"{k}=?" for k in fields)
+    with conn() as c:
+        cur = c.execute(f"UPDATE learning_sessions SET {cols} WHERE session_id=? AND status!='completed'", (*fields.values(), session_id))
+    return get_learning_session(session_id), cur.rowcount == 1
 
 
 def complete_learning_session(session_id: str, confidence_after=None, reflection=None):
-    current=get_learning_session(session_id)
-    if not current:return None
-    t=now_iso(); values={"status":"completed","confidence_after":confidence_after,"reflection":current["reflection"] if reflection is None else reflection,"completed_at":t,"updated_at":t}
-    if using_mongo():_mongo_database().learning_sessions.update_one({"session_id":session_id},{"$set":values});return get_learning_session(session_id)
-    with conn() as c:c.execute("UPDATE learning_sessions SET status='completed',confidence_after=?,reflection=?,completed_at=?,updated_at=? WHERE session_id=?",
-        (values["confidence_after"],values["reflection"],t,t,session_id))
-    return get_learning_session(session_id)
+    done, _ = complete_learning_session_once(session_id, confidence_after, reflection)
+    return done
 
 
 def learning_session_stats(user_id: str):
@@ -548,14 +720,31 @@ def learning_session_stats(user_id: str):
     return {"total_focus_seconds":total,"completed_sessions":completed,"active_sessions":active,"recent":rows[:8]}
 
 
-def set_learning_content_state(user_id: str, resource_id: str, *, status: str, content: dict|None=None, provider: str|None=None, model: str|None=None, error: str|None=None):
+def set_learning_content_state(user_id: str, resource_id: str, *, status: str, content: dict|None=None, provider: str|None=None, model: str|None=None, error: str|None=None, preserve_ready_content: bool=False):
     t=now_iso()
     if using_mongo():
-        _mongo_database().learning_content.update_one({"user_id":user_id,"resource_id":resource_id},{"$set":{"content":content or {},"provider":provider,"model":model,
+        col=_mongo_database().learning_content
+        if preserve_ready_content and status in {"pending","error"} and content is None:
+            existing=col.find_one({"user_id":user_id,"resource_id":resource_id},{"status":1,"_id":0})
+            if existing and existing.get("status")=="ready":
+                col.update_one({"user_id":user_id,"resource_id":resource_id},{"$set":{"error":error,"updated_at":t}})
+                return
+        col.update_one({"user_id":user_id,"resource_id":resource_id},{"$set":{"content":content or {},"provider":provider,"model":model,
             "status":status,"error":error,"updated_at":t},"$setOnInsert":{"user_id":user_id,"resource_id":resource_id,"created_at":t}},upsert=True);return
-    with conn() as c:c.execute("""INSERT INTO learning_content(user_id,resource_id,content_json,provider,model,status,error,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?)
-        ON CONFLICT(user_id,resource_id) DO UPDATE SET content_json=excluded.content_json,provider=excluded.provider,model=excluded.model,status=excluded.status,error=excluded.error,updated_at=excluded.updated_at""",
-        (user_id,resource_id,json.dumps(content or {},ensure_ascii=False),provider,model,status,error,t,t))
+    with conn() as c:
+        if preserve_ready_content and status in {"pending","error"} and content is None:
+            c.execute("""INSERT INTO learning_content(user_id,resource_id,content_json,provider,model,status,error,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?)
+                ON CONFLICT(user_id,resource_id) DO UPDATE SET
+                    content_json=CASE WHEN learning_content.status='ready' THEN learning_content.content_json ELSE excluded.content_json END,
+                    provider=CASE WHEN learning_content.status='ready' THEN learning_content.provider ELSE excluded.provider END,
+                    model=CASE WHEN learning_content.status='ready' THEN learning_content.model ELSE excluded.model END,
+                    status=CASE WHEN learning_content.status='ready' THEN learning_content.status ELSE excluded.status END,
+                    error=excluded.error,updated_at=excluded.updated_at""",
+                (user_id,resource_id,"{}",provider,model,status,error,t,t))
+            return
+        c.execute("""INSERT INTO learning_content(user_id,resource_id,content_json,provider,model,status,error,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?)
+            ON CONFLICT(user_id,resource_id) DO UPDATE SET content_json=excluded.content_json,provider=excluded.provider,model=excluded.model,status=excluded.status,error=excluded.error,updated_at=excluded.updated_at""",
+            (user_id,resource_id,json.dumps(content or {},ensure_ascii=False),provider,model,status,error,t,t))
 
 
 def get_learning_content(user_id: str, resource_id: str):
@@ -691,12 +880,18 @@ def advance_session_answer(session_id: str, expected_position: int, question_id:
     t=now_iso()
     if using_mongo():
         db=_mongo_database()
-        from pymongo import ReturnDocument
+        # Claim answer uniqueness BEFORE mutating session counters, matching SQLite semantics.
+        try:
+            db.session_answers.insert_one({"session_id":session_id,"question_id":question_id,"selected":int(selected),"is_correct":bool(is_correct),"created_at":t})
+        except Exception as e:
+            if e.__class__.__name__ == "DuplicateKeyError":
+                return False
+            raise
         updated=db.sessions.find_one_and_update({"session_id":session_id,"position":int(expected_position),"finished":False},
-            {"$inc":{"position":1,"answered":1,"correct":int(bool(is_correct))}},return_document=ReturnDocument.AFTER)
-        if not updated:return False
-        try:db.session_answers.insert_one({"session_id":session_id,"question_id":question_id,"selected":int(selected),"is_correct":bool(is_correct),"created_at":t})
-        except Exception:pass
+            {"$inc":{"position":1,"answered":1,"correct":int(bool(is_correct))}})
+        if not updated:
+            db.session_answers.delete_one({"session_id":session_id,"question_id":question_id})
+            return False
         return True
     with conn() as c:
         # Claim the answer first via the UNIQUE(session_id, question_id) constraint.

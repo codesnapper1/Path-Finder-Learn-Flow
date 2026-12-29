@@ -1,7 +1,9 @@
 from __future__ import annotations
-import json, uuid, re, os, threading, hashlib, secrets
+import uuid, re, os, threading, hashlib, secrets, time, math
+from collections import OrderedDict
 from pathlib import Path
 from contextlib import asynccontextmanager
+from urllib.parse import urlsplit, parse_qs
 
 # Local development convenience. Deployment platforms should inject secrets as
 # environment variables; .env stays gitignored.
@@ -22,21 +24,21 @@ from .catalog import ROLES, SKILLS, QUESTIONS_BY_SKILL, QUESTION_BY_ID
 from .models import (ProfileIn, ProfileUpdate, SessionStart, AnswerIn, ResourceProgressIn, FeedbackIn,
                      MentorIn, GoalParseIn, GoalAnalyzeIn, GoalCommitIn, AIQuestionGenerateIn,
                      LearningSessionStartIn, LearningSessionUpdateIn, LearningSessionCompleteIn, LearningCoachIn, LearningContentPrepareIn, LearningValidateIn,
-                     CareerDiscoverIn, CareerCompareIn, CareerSelectIn, SessionBootstrapIn, AuthSignupIn, AuthLoginIn)
-from .engine import (seed_claim, apply_evidence, build_plan, graph_payload, dashboard, analytics, mastery_of,
+                     CareerDiscoverIn, CareerCompareIn, CareerSelectIn, ReadinessPredictIn, WhatIfRequestIn, SessionBootstrapIn, AuthSignupIn, AuthLoginIn)
+from .engine import (seed_claim, apply_evidence, build_plan, build_user_context, simulate_what_if, graph_payload, dashboard, analytics, mastery_of,
                      resources_for_user, resource_by_id, get_learning_spec, graph_for_user, mentor_context, mentor_reply,
                      evidence_state, EVIDENCE_SEEDS, learning_pack, recommendation_bundle, learning_pattern_summary, route_resource_set, rank_resources)
-from .ai import ai
+from .ai import ai, validate_goal_model
 from .discovery import DISCOVERY_QUESTIONS, apply_answers
 from .career_dynamic import load_bootstrap, statement_profile, rank_candidates, validate_candidate, candidate_to_goal, esco
-from .security import (SecurityMiddleware, secure_cookie, cookie_samesite, new_browser_session, new_authenticated_session,
+from .security import (SecurityMiddleware, METRICS, secure_cookie, cookie_samesite, new_browser_session, new_authenticated_session,
                        resolve_browser_session_from_cookie, authorize_session_owner, rotate_csrf, session_days, SESSION_COOKIE,
-                       normalize_email, hash_password, verify_password, require_session)
+                       normalize_email, hash_password, verify_password, dummy_verify_password, require_session)
 from .course_guard import guard_course_message, safe_guard_reply, detect_prompt_injection, response_leaks_hidden_instructions
 from .prerequisite import enrich_model
 from .knowledge import knowledge_status, knowledge_mode
 from .credibility import provider_searches, source_registry as credibility_source_registry
-from .ml_models import model_status
+from .ml_models import model_status, model_card, readiness_predict
 
 def _split_env(name: str) -> list[str]:
     return [x.strip() for x in (os.getenv(name) or '').replace(';', ',').split(',') if x.strip()]
@@ -54,14 +56,16 @@ def _validate_deployment_config():
     if not db.using_mongo() and (os.getenv('PATHFINDER_ALLOW_SQLITE_PROD') or '').lower() not in {'1','true','yes','on'}:
         raise RuntimeError('Production requires MongoDB. Set MONGODB_URI or explicitly opt into SQLite with PATHFINDER_ALLOW_SQLITE_PROD=true.')
     if db.using_mongo():
-        uri=(os.getenv('MONGODB_URI') or os.getenv('PATHFINDER_MONGODB_URI') or '').strip().lower()
+        uri=(os.getenv('MONGODB_URI') or os.getenv('PATHFINDER_MONGODB_URI') or '').strip()
         allow_insecure=(os.getenv('PATHFINDER_ALLOW_INSECURE_MONGO') or '').lower() in {'1','true','yes','on'}
-        if uri.startswith('mongodb://') and 'tls=true' not in uri and 'ssl=true' not in uri and not allow_insecure:
-            raise RuntimeError('Production MongoDB must use TLS. Prefer an Atlas mongodb+srv:// URI or add tls=true.')
+        parsed=urlsplit(uri)
+        if parsed.scheme.lower()=='mongodb' and not allow_insecure:
+            qs={k.lower():[x.lower() for x in v] for k,v in parse_qs(parsed.query).items()}
+            tls_vals=qs.get('tls',[])+qs.get('ssl',[])
+            if 'false' in tls_vals or 'true' not in tls_vals:
+                raise RuntimeError('Production MongoDB must use TLS. Prefer an Atlas mongodb+srv:// URI or add tls=true.')
     if not secure_cookie():
         raise RuntimeError('Production requires secure session cookies. Do not disable PATHFINDER_COOKIE_SECURE.')
-    if cookie_samesite()=='none' and not secure_cookie():
-        raise RuntimeError('SameSite=None cookies require Secure=true.')
     if knowledge_mode()!='dynamic':
         raise RuntimeError('Production requires PATHFINDER_KNOWLEDGE_MODE=dynamic so bundled demo catalogs cannot act as source truth.')
     if not model_status().get('course_retrieval',{}).get('available'):
@@ -168,16 +172,26 @@ def auth_signup(p:AuthSignupIn, request:Request, response:Response):
     user=db.row_user(user_id)
     if user and p.name.strip() and p.name.strip()!=user.get('name'):
         db.upsert_user(user_id,p.name.strip(),user['goal'],user['weekly_hours'],user['deadline_weeks'],user['preferred_formats'])
+    # Rotate session and CSRF tokens on privilege elevation to prevent session fixation.
+    old_cookie=request.cookies.get(SESSION_COOKIE)
+    if old_cookie:
+        db.delete_app_session(hashlib.sha256(old_cookie.encode('utf-8')).hexdigest())
+    token,csrf,expires=new_authenticated_session(user_id,request.headers.get('user-agent'))
+    _set_session_cookies(response,token,csrf,expires)
     db.touch_user_account_login(user_id)
     db.add_security_event('account_created',user_id,'Email/password account linked to existing learner data.')
-    return {'authenticated':True,'user_id':user_id,'email':email,'name':p.name.strip() or (user or {}).get('name') or 'Learner'}
+    return {'authenticated':True,'user_id':user_id,'csrf_token':csrf,'email':email,'name':p.name.strip() or (user or {}).get('name') or 'Learner'}
 
 @app.post('/api/auth/login')
 def auth_login(p:AuthLoginIn, request:Request, response:Response):
     email=normalize_email(p.email)
     account=db.get_user_account_by_email(email)
-    # Use the same public-facing error so login cannot enumerate registered emails.
-    if not account or not verify_password(p.password,account.get('salt',''),account.get('password_hash','')):
+    # Run an equivalent scrypt hash when the email is absent so login timing stays uniform.
+    if not account:
+        dummy_verify_password(p.password)
+        db.add_security_event('login_failed',None,'Invalid email/password login attempt.')
+        raise HTTPException(401,'Email or password is incorrect.')
+    if not verify_password(p.password,account.get('salt',''),account.get('password_hash','')):
         db.add_security_event('login_failed',None,'Invalid email/password login attempt.')
         raise HTTPException(401,'Email or password is incorrect.')
     old_cookie=request.cookies.get(SESSION_COOKIE)
@@ -381,7 +395,8 @@ def _seed_completed_course_evidence(user_id: str, courses: list[str], model: dic
     return matched
 
 @app.post('/api/careers/select')
-def career_select(p:CareerSelectIn, x_ai_provider: str | None = Header(default=None, alias='X-PathFinder-AI-Provider'), x_ai_model: str | None = Header(default=None, alias='X-PathFinder-AI-Model')):
+def career_select(p:CareerSelectIn, request:Request, x_ai_provider: str | None = Header(default=None, alias='X-PathFinder-AI-Provider'), x_ai_model: str | None = Header(default=None, alias='X-PathFinder-AI-Model')):
+    authorize_session_owner(request,p.user_id)
     if not p.career:raise HTTPException(400,'Selected career definition is missing; rediscover the career before selecting it.')
     try:career=validate_candidate(p.career,p.career.get('source','selected'))
     except Exception as e:raise HTTPException(400,'Invalid career definition: '+str(e))
@@ -400,7 +415,13 @@ def career_select(p:CareerSelectIn, x_ai_provider: str | None = Header(default=N
                             preferred_session_minutes=p.preferred_session_minutes,pace_preference=p.pace_preference)
     existing=db.list_states(p.user_id)
     for skill,val in (prof.get('claimed_skills') or {}).items():
-        if skill not in existing:seed_claim(p.user_id,skill,float(val))
+        if skill not in existing:
+            try:
+                num=float(val)
+                if not isinstance(val,bool) and math.isfinite(num):
+                    seed_claim(p.user_id,skill,num)
+            except (TypeError,ValueError):
+                pass
     imported=_seed_completed_course_evidence(p.user_id,p.completed_courses,model,p.experience_level)
     if imported:
         db.add_activity(p.user_id,'history','Prior learning imported',f"Mapped {len(imported)} completed-course signal(s) to low-confidence skill claims. They still require verification.")
@@ -463,11 +484,16 @@ def _seed_text_mentions(user_id:str,text:str):
             seed_claim(user_id,skill,level)
 
 @app.post('/api/onboarding/commit')
-def commit_goal(p:GoalCommitIn):
-    # Legacy/custom-goal entry point. Career Pathfinder itself uses /api/careers/select.
-    a=dict(p.analysis);a['interests']=p.interests
-    if not a.get('skills'):
-        raise HTTPException(400,'This custom goal needs a live AI competency analysis. For career discovery, use Career Pathfinder instead.')
+def commit_goal(p:GoalCommitIn, request:Request):
+    authorize_session_owner(request,p.user_id)
+    # Legacy/custom-goal entry point. Validate client-supplied analysis before mutating state.
+    try:
+        a=validate_goal_model(dict(p.analysis),{})
+    except Exception as e:
+        raise HTTPException(400,f'Invalid custom goal analysis: {e}')
+    a['interests']=p.interests
+    if isinstance(p.analysis,dict) and p.analysis.get('edge_verification'):
+        a['edge_verification']=p.analysis.get('edge_verification')
     db.clear_user(p.user_id);db.upsert_user(p.user_id,p.name,'dynamic',p.weekly_hours,p.deadline_weeks,p.preferred_formats)
     a=enrich_model(a,a.get('edge_verification') or [])
     db.save_learning_model(p.user_id,a.get('goal_title','Custom goal'),p.goal_text,a.get('domain','Custom'),a,a.get('source','ai'))
@@ -478,7 +504,8 @@ def commit_goal(p:GoalCommitIn):
     return {'ok':True,'dashboard':dashboard(p.user_id),'graph':graph_payload(p.user_id)}
 
 @app.post('/api/profile')
-def create_profile(p:ProfileIn):
+def create_profile(p:ProfileIn, request:Request):
+    authorize_session_owner(request,p.user_id)
     # Compatibility endpoint: resolve a catalog career by ID/label and store it as a dynamic learning model.
     career=next((x for x in load_bootstrap() if x['id']==p.goal or x['label'].lower()==p.goal.lower()),None)
     if not career:raise HTTPException(400,'Unknown career. Use /api/careers/discover for arbitrary career discovery.')
@@ -566,6 +593,45 @@ def get_ml_status():
     return model_status()
 
 
+@app.post('/api/ml/readiness/predict')
+def post_ml_readiness_predict(p:ReadinessPredictIn):
+    """Experimental OULAD readiness inference (requires finite non-demographic features; never controls path)."""
+    result=readiness_predict(p.features)
+    if not result.get('available'):
+        raise HTTPException(422,result.get('reason') or 'Readiness prediction unavailable')
+    return result
+
+
+@app.get('/api/ml/model-card')
+def get_ml_model_card():
+    """Live machine-readable model card with integrity status, weights, OOD policy, and non-claims."""
+    return model_card()
+
+
+@app.get('/api/ai/metrics')
+def get_ai_metrics():
+    """Structured LLMOps latency/reliability/error telemetry (no prompts, no keys)."""
+    return ai.telemetry_summary()
+
+
+@app.get('/api/metrics')
+def get_service_metrics():
+    """Service-level request latency, security-block counters, and rate-limiter backend metrics."""
+    return {**METRICS.snapshot(), 'ai': ai.telemetry_summary()}
+
+
+@app.post('/api/plan/{user_id}/what-if')
+def plan_what_if(user_id:str, p:WhatIfRequestIn, request:Request):
+    """Read-only counterfactual DAG simulator: tests hypothetical evidence or inactivity decay without mutating DB."""
+    authorize_session_owner(request,user_id)
+    try:
+        res=simulate_what_if(user_id,[ev.model_dump() for ev in p.events],days_elapsed=p.days_elapsed)
+    except ValueError as e:
+        raise HTTPException(422,str(e))
+    if not res:raise HTTPException(404,'Profile not found')
+    return res
+
+
 @app.get('/api/catalog/sources')
 def catalog_sources():
     registry=credibility_source_registry()
@@ -583,39 +649,43 @@ def catalog_discover(skill:str):
 
 
 @app.get('/api/workspace/{user_id}')
-def workspace(user_id:str,section:str='today'):
-    """One request for a complete workspace section, reducing startup round trips."""
-    if not db.row_user(user_id):raise HTTPException(404,'Profile not found')
+def workspace(user_id:str, request:Request, section:str='today'):
+    """One request for a complete workspace section, sharing a single UserPlanContext."""
+    authorize_session_owner(request,user_id)
+    ctx=build_user_context(user_id)
+    if not ctx:raise HTTPException(404,'Profile not found')
     section=(section or 'today').lower()
-    plan=build_plan(user_id)
+    plan=build_plan(user_id,ctx=ctx)
     active_row=db.active_learning_session(user_id)
     active={'session':None}
     if active_row:
-        active_resource=resource_by_id(user_id,active_row['resource_id'])
+        active_resource=resource_by_id(user_id,active_row['resource_id'],ctx=ctx)
         if active_resource:active=_learning_payload(active_row,active_resource)
     if section=='today':
-        return {'section':'today','dashboard':dashboard(user_id),'active':active,'career':career_snapshot(user_id)}
+        return {'section':'today','dashboard':dashboard(user_id,plan=plan,ctx=ctx),'active':active,'career':career_snapshot(user_id)}
     if section=='path':
-        return {'section':'path','roadmap':plan,'graph':graph_payload(user_id)}
+        return {'section':'path','roadmap':plan,'graph':graph_payload(user_id,plan=plan,ctx=ctx)}
     if section=='learn':
-        progress=db.progress_map(user_id);resources=[]
-        for row in resources_for_user(user_id):
+        progress=ctx.progress;resources=[]
+        for row in ctx.resources:
             x=dict(row);x['progress']=progress.get(row['id'],{'status':'not_started','progress':0});resources.append(x)
         target=((plan.get('next_action') or {}).get('skill') if plan else None)
         catalog_info=knowledge_status();catalog_info['ml']=model_status()
         return {'section':'learn','resources':resources,'roadmap':plan,'active':active,
-                'recommendations':{'bundle':recommendation_bundle(user_id,target),'route_set':route_resource_set(user_id,plan),
-                                   'learning_pattern':learning_pattern_summary(user_id),
-                                   'objectives':db.get_learner_context(user_id).get('learning_objectives',[])},
+                'recommendations':{'bundle':recommendation_bundle(user_id,target,plan=plan,ctx=ctx),'route_set':route_resource_set(user_id,plan,ctx=ctx),
+                                   'learning_pattern':learning_pattern_summary(user_id,ctx=ctx),
+                                   'objectives':ctx.learner_context.get('learning_objectives',[])},
                 'catalog':catalog_info}
     raise HTTPException(400,'section must be today, path or learn')
 
 @app.get('/api/recommendations/{user_id}')
-def recommendations(user_id:str,skill:str|None=None):
-    if not db.row_user(user_id):raise HTTPException(404,'Profile not found')
-    plan=build_plan(user_id);target=skill or ((plan.get('next_action') or {}).get('skill') if plan else None)
-    return {'bundle':recommendation_bundle(user_id,target),'route_set':route_resource_set(user_id,plan),
-            'learning_pattern':learning_pattern_summary(user_id),'objectives':db.get_learner_context(user_id).get('learning_objectives',[])}
+def recommendations(user_id:str, request:Request, skill:str|None=None):
+    authorize_session_owner(request,user_id)
+    ctx=build_user_context(user_id)
+    if not ctx:raise HTTPException(404,'Profile not found')
+    plan=build_plan(user_id,ctx=ctx);target=skill or ((plan.get('next_action') or {}).get('skill') if plan else None)
+    return {'bundle':recommendation_bundle(user_id,target,plan=plan,ctx=ctx),'route_set':route_resource_set(user_id,plan,ctx=ctx),
+            'learning_pattern':learning_pattern_summary(user_id,ctx=ctx),'objectives':ctx.learner_context.get('learning_objectives',[])}
 
 @app.get('/api/resources')
 def list_resources(user_id:str,skill:str|None=None,type:str|None=None,q:str|None=None):
@@ -639,27 +709,77 @@ def get_resource(resource_id:str,user_id:str):
                 x.update({k:v for k,v in rr.items() if k in {'credibility','recommendation_breakdown','matched_skills','recommendation_score','ml_evidence'}});x['recommendation_reason']=reason;break
     return x
 @app.post('/api/resources/{resource_id}/progress')
-def resource_progress(resource_id:str,p:ResourceProgressIn):
+def resource_progress(resource_id:str, p:ResourceProgressIn, request:Request):
+    authorize_session_owner(request,p.user_id)
     r=resource_by_id(p.user_id,resource_id)
     if not r:raise HTTPException(404,'Resource not found')
-    old=db.progress_map(p.user_id).get(resource_id);status='completed' if p.progress>=1 else ('in_progress' if p.progress>0 else 'not_started')
-    db.set_resource_progress(p.user_id,resource_id,status,p.progress)
-    if status=='completed' and (not old or old['status']!='completed'):
+    status='completed' if p.progress>=1 else ('in_progress' if p.progress>0 else 'not_started')
+    # Guided PathFinder companions must pass lesson checkpoints via /api/learning/sessions/{id}/complete.
+    if status=='completed' and r.get('source_type')=='pathfinder_generated':
+        stats=db.learning_session_stats(p.user_id)
+        if not any(x.get('resource_id')==resource_id and x.get('status')=='completed' for x in stats.get('recent',[])):
+            raise HTTPException(409,'Complete and pass the guided lesson checkpoints before marking this companion complete.')
+    existed,transitioned=db.set_resource_progress(p.user_id,resource_id,status,p.progress)
+    if transitioned:
         # Completion is intentionally weak evidence; a check-in is stronger.
         apply_evidence(p.user_id,r['skill'],.72,.30)
         db.add_activity(p.user_id,'resource','Learning activity completed',f"Completed {r['title']}. This is supporting evidence, not automatic mastery.")
-    elif status=='in_progress' and not old:db.add_activity(p.user_id,'resource','Learning activity started',f"Started {r['title']}.")
+    elif status=='in_progress' and not existed:
+        db.add_activity(p.user_id,'resource','Learning activity started',f"Started {r['title']}.")
     return {'ok':True,'status':status,'plan':build_plan(p.user_id)}
 @app.post('/api/feedback/{resource_id}')
-def feedback(resource_id:str,p:FeedbackIn):
+def feedback(resource_id:str, p:FeedbackIn, request:Request):
+    authorize_session_owner(request,p.user_id)
     if not resource_by_id(p.user_id,resource_id):raise HTTPException(404,'Resource not found')
     db.save_feedback(p.user_id,resource_id,p.difficulty,p.useful)
     db.add_activity(p.user_id,'feedback','Learning preference updated','Your difficulty/usefulness feedback will influence the next resource ranking.')
     return {'ok':True,'adapted':True,'plan':build_plan(p.user_id),'learning_pattern':learning_pattern_summary(p.user_id)}
 
 
-_LESSON_PREP_JOBS = {}
-_LESSON_PREP_GUARD = threading.Lock()
+class _PrepJobRegistry:
+    """Thread-safe TTL-bounded registry shared by background lesson and assessment prep workers."""
+    def __init__(self, defaults: dict, ttl_seconds: float = 900.0, max_jobs: int = 2000):
+        self._store: OrderedDict[tuple[str, str], tuple[float, dict]] = OrderedDict()
+        self._lock = threading.Lock()
+        self._defaults = defaults
+        self._ttl = ttl_seconds
+        self._max = max_jobs
+
+    def _prune(self, now: float) -> None:
+        stale = [k for k, (ts, job) in list(self._store.items()) if job.get('status') in {'ready', 'error', 'idle'} and now - ts > self._ttl]
+        for k in stale:
+            self._store.pop(k, None)
+        while len(self._store) > self._max:
+            self._store.popitem(last=False)
+
+    def get(self, key: tuple[str, str]) -> dict | None:
+        with self._lock:
+            entry = self._store.get(key)
+            return dict(entry[1]) if entry else None
+
+    def set(self, key: tuple[str, str], **updates) -> dict:
+        now = time.monotonic()
+        with self._lock:
+            _, cur = self._store.get(key, (now, dict(self._defaults)))
+            cur = {**cur, **updates}
+            self._store[key] = (now, cur)
+            self._store.move_to_end(key)
+            self._prune(now)
+            return dict(cur)
+
+    def try_claim(self, key: tuple[str, str], initial: dict, force: bool = False) -> tuple[bool, dict]:
+        now = time.monotonic()
+        with self._lock:
+            entry = self._store.get(key)
+            if entry and entry[1].get('status') in {'queued', 'generating', 'validating'} and not force:
+                return False, dict(entry[1])
+            self._store[key] = (now, dict(initial))
+            self._store.move_to_end(key)
+            self._prune(now)
+            return True, dict(initial)
+
+
+_LESSON_JOBS = _PrepJobRegistry({'ready': False, 'status': 'queued', 'stage': 'Queued', 'progress': 5, 'route': None})
 
 
 def _lesson_steps(content: dict) -> list[dict]:
@@ -670,18 +790,13 @@ def _lesson_steps(content: dict) -> list[dict]:
     for key in ('practice','explain'):
         if content.get(key):
             x=dict(content[key]);x['kind']=key
-            # Application/teach-back evaluation may use the whole lesson as context.
             x['teaching_context']='\n'.join(content.get('takeaways') or [])
             steps.append(x)
     return steps
 
 
 def _set_lesson_prep(user_id: str, resource_id: str, **updates):
-    key=(user_id,resource_id)
-    with _LESSON_PREP_GUARD:
-        cur=_LESSON_PREP_JOBS.setdefault(key,{'ready':False,'status':'queued','stage':'Queued','progress':5,'route':None})
-        cur.update(updates)
-        return dict(cur)
+    return _LESSON_JOBS.set((user_id, resource_id), **updates)
 
 
 def _lesson_snapshot(user_id: str, resource_id: str) -> dict:
@@ -689,9 +804,8 @@ def _lesson_snapshot(user_id: str, resource_id: str) -> dict:
     if row and row.get('status')=='ready' and len((row.get('content') or {}).get('topics',[]))>=3:
         return {'ready':True,'status':'ready','stage':'AI lesson ready','progress':100,
                 'route':{'provider':row.get('provider'),'model':row.get('model')},'error':None}
-    with _LESSON_PREP_GUARD:
-        job=_LESSON_PREP_JOBS.get((user_id,resource_id))
-        if job:return dict(job)
+    job=_LESSON_JOBS.get((user_id,resource_id))
+    if job:return job
     if row and row.get('status')=='error':
         return {'ready':False,'status':'error','stage':'Could not build lesson','progress':0,'route':None,'error':row.get('error')}
     return {'ready':False,'status':'idle','stage':'Waiting to build AI lesson','progress':0,'route':None,'error':None}
@@ -700,19 +814,17 @@ def _lesson_snapshot(user_id: str, resource_id: str) -> dict:
 def _launch_lesson_prep(user_id: str, resource: dict, preferred_provider=None, preferred_model=None, force: bool=False) -> dict:
     rid=resource['id']
     cached=db.get_learning_content(user_id,rid)
-    if cached and cached.get('status')=='ready' and len((cached.get('content') or {}).get('topics',[]))>=3 and not force:
+    has_ready=bool(cached and cached.get('status')=='ready' and len((cached.get('content') or {}).get('topics',[]))>=3)
+    if has_ready and not force:
         return _lesson_snapshot(user_id,rid)
     if not ai.status().get('available'):
         msg='A live AI provider is required to build the guided lesson. Configure Gemini, Groq, OpenRouter, Ollama, or a compatible endpoint.'
-        db.set_learning_content_state(user_id,rid,status='error',error=msg)
+        db.set_learning_content_state(user_id,rid,status='error',error=msg,preserve_ready_content=has_ready)
         return _set_lesson_prep(user_id,rid,ready=False,status='error',stage='Live AI provider required',progress=0,error=msg,route=None)
-    key=(user_id,rid)
-    with _LESSON_PREP_GUARD:
-        current=_LESSON_PREP_JOBS.get(key)
-        if current and current.get('status') in {'queued','generating','validating'} and not force:
-            return dict(current)
-        _LESSON_PREP_JOBS[key]={'ready':False,'status':'queued','stage':'Choosing an AI teaching route','progress':8,'route':None,'error':None}
-    db.set_learning_content_state(user_id,rid,status='pending',error=None)
+    claimed, snap = _LESSON_JOBS.try_claim((user_id,rid),{'ready':False,'status':'queued','stage':'Choosing an AI teaching route','progress':8,'route':None,'error':None},force=force)
+    if not claimed:
+        return snap
+    db.set_learning_content_state(user_id,rid,status='pending',error=None,preserve_ready_content=has_ready)
 
     def work():
         try:
@@ -722,7 +834,7 @@ def _launch_lesson_prep(user_id: str, resource: dict, preferred_provider=None, p
             if ctx.get('learning_objectives'): learner_context += '. Current learning objectives: ' + '; '.join(ctx['learning_objectives'][:4])
             learner_context += f". Experience level: {ctx.get('experience_level','mixed')}. Preferred focus session: about {pattern.get('preferred_session_minutes',45)} minutes. Pace preference: {ctx.get('pace_preference','steady')}."
             content=ai.generate_lesson(resource['skill'],pack['description'],spec.get('goal_title','learning goal'),learner_context,pack['prerequisites'],preferred_provider,preferred_model)
-            route=ai.status().get('last_route') or {}
+            route=ai.last_route()
             _set_lesson_prep(user_id,rid,status='validating',stage='Checking lesson structure and learning checkpoints',progress=86,route=route)
             if len(_lesson_steps(content))<5:
                 raise RuntimeError('AI lesson did not contain enough validated learning steps')
@@ -731,7 +843,7 @@ def _launch_lesson_prep(user_id: str, resource: dict, preferred_provider=None, p
             _set_lesson_prep(user_id,rid,ready=True,status='ready',stage='AI lesson ready',progress=100,route=route,error=None)
         except Exception as e:
             msg=str(e)[:300]
-            db.set_learning_content_state(user_id,rid,status='error',error=msg)
+            db.set_learning_content_state(user_id,rid,status='error',error=msg,preserve_ready_content=has_ready)
             _set_lesson_prep(user_id,rid,ready=False,status='error',stage='Could not build lesson',progress=0,error=msg,route=None)
     threading.Thread(target=work,name=f'lesson-prep-{user_id[:8]}',daemon=True).start()
     return _lesson_snapshot(user_id,rid)
@@ -750,7 +862,8 @@ def _learning_payload(s: dict, r: dict) -> dict:
 
 
 @app.post('/api/learning/content/prepare')
-def learning_content_prepare(p:LearningContentPrepareIn, x_ai_provider: str | None = Header(default=None, alias='X-PathFinder-AI-Provider'), x_ai_model: str | None = Header(default=None, alias='X-PathFinder-AI-Model')):
+def learning_content_prepare(p:LearningContentPrepareIn, request:Request, x_ai_provider: str | None = Header(default=None, alias='X-PathFinder-AI-Provider'), x_ai_model: str | None = Header(default=None, alias='X-PathFinder-AI-Model')):
+    authorize_session_owner(request,p.user_id)
     if not db.row_user(p.user_id):raise HTTPException(404,'Profile not found')
     r=resource_by_id(p.user_id,p.resource_id)
     if not r:raise HTTPException(404,'Resource not found')
@@ -758,27 +871,29 @@ def learning_content_prepare(p:LearningContentPrepareIn, x_ai_provider: str | No
 
 
 @app.get('/api/learning/content/prepare/status')
-def learning_content_prepare_status(user_id: str, resource_id: str):
+def learning_content_prepare_status(user_id: str, resource_id: str, request:Request):
+    authorize_session_owner(request,user_id)
     if not db.row_user(user_id):raise HTTPException(404,'Profile not found')
     return _lesson_snapshot(user_id,resource_id)
 
 
 @app.post('/api/learning/sessions/start')
-def learning_session_start(p:LearningSessionStartIn, x_ai_provider: str | None = Header(default=None, alias='X-PathFinder-AI-Provider'), x_ai_model: str | None = Header(default=None, alias='X-PathFinder-AI-Model')):
+def learning_session_start(p:LearningSessionStartIn, request:Request, x_ai_provider: str | None = Header(default=None, alias='X-PathFinder-AI-Provider'), x_ai_model: str | None = Header(default=None, alias='X-PathFinder-AI-Model')):
+    authorize_session_owner(request,p.user_id)
     if not db.row_user(p.user_id):raise HTTPException(404,'Profile not found')
     r=resource_by_id(p.user_id,p.resource_id)
     if not r:raise HTTPException(404,'Resource not found')
     session=db.create_learning_session('ls_'+uuid.uuid4().hex[:16],p.user_id,p.resource_id,r['skill'])
     _launch_lesson_prep(p.user_id,r,x_ai_provider,x_ai_model)
-    old=db.progress_map(p.user_id).get(p.resource_id)
-    if not old or old['progress']<=0:
-        db.set_resource_progress(p.user_id,p.resource_id,'in_progress',.05)
+    existed,_=db.set_resource_progress(p.user_id,p.resource_id,'in_progress',.05)
+    if not existed:
         db.add_activity(p.user_id,'learning','Guided lesson started',f"Started {r['title']} for {r['skill']}.")
     return _learning_payload(session,r)
 
 
 @app.get('/api/learning/sessions/active/{user_id}')
-def learning_session_active(user_id:str):
+def learning_session_active(user_id:str, request:Request):
+    authorize_session_owner(request,user_id)
     if not db.row_user(user_id):raise HTTPException(404,'Profile not found')
     s=db.active_learning_session(user_id)
     if not s:return {'session':None}
@@ -803,11 +918,11 @@ def learning_session_get(session_id:str,request:Request):
 
 @app.put('/api/learning/sessions/{session_id}')
 def learning_session_update(session_id:str,p:LearningSessionUpdateIn,request:Request):
-    # Notes/time can always be saved, but phase completion is controlled by validated learning steps.
+    # Notes/time/reflection can be saved freely; phase and completed_steps are server-controlled by /validate.
     current=db.get_learning_session(session_id)
     if not current:raise HTTPException(404,'Learning session not found')
     authorize_session_owner(request,current['user_id'])
-    s=db.update_learning_session(session_id,notes=p.notes,reflection=p.reflection,phase=p.phase,elapsed_seconds=p.elapsed_seconds,completed_steps=p.completed_steps)
+    s=db.update_learning_session(session_id,notes=p.notes,reflection=p.reflection,elapsed_seconds=p.elapsed_seconds)
     return {'session':s}
 
 
@@ -831,7 +946,7 @@ def learning_session_validate(session_id:str,p:LearningValidateIn, request:Reque
         raise HTTPException(503,'A live AI provider is required to validate free-text learning responses.')
     step=by[p.step_id]
     result=ai.evaluate_learning_response(skill=r['skill'],goal=(get_learning_spec(s['user_id']) or {}).get('goal_title','learning goal'),step=step,response=p.response,preferred_provider=x_ai_provider,preferred_model=x_ai_model)
-    route=ai.status().get('last_route') or {}
+    route=ai.last_route()
     saved=db.save_learning_attempt(session_id,p.step_id,p.response,result['score'],result['can_proceed'],result,route.get('provider'),route.get('model'))
     db.add_ai_event(s['user_id'],'learning_validation',route.get('provider'),f"{r['skill']} {p.step_id}: {result['score']} via {route.get('model') or 'auto'}")
     summary=db.learning_attempt_summary(session_id);passed=set(summary.get('passed_steps') or [])
@@ -857,14 +972,13 @@ def learning_session_complete(session_id:str,p:LearningSessionCompleteIn,request
     missing=required-passed
     if missing:
         raise HTTPException(409,'Complete and pass every lesson checkpoint before starting the final skill check.')
-    if s['status']!='completed':
-        old=db.progress_map(s['user_id']).get(s['resource_id'])
-        db.set_resource_progress(s['user_id'],s['resource_id'],'completed',1.0)
-        if not old or old['status']!='completed':
+    done,transitioned=db.complete_learning_session_once(session_id,p.confidence_after,p.reflection)
+    if transitioned:
+        _,prog_transitioned=db.set_resource_progress(s['user_id'],s['resource_id'],'completed',1.0)
+        if prog_transitioned:
             # Guided learning creates weak evidence only; final verification remains separate.
             apply_evidence(s['user_id'],r['skill'],.72,.30)
         db.add_activity(s['user_id'],'learning','Guided lesson completed',f"Completed and passed the lesson checkpoints for {r['title']}. Final skill verification is next.")
-    done=db.complete_learning_session(session_id,p.confidence_after,p.reflection)
     return {'session':done,'plan':build_plan(done['user_id']),'next_recommended':'checkin'}
 
 
@@ -933,16 +1047,11 @@ def resolve_question(user_id:str,qid:str):
     return None
 
 def safe_question(q):return {k:q[k] for k in ('id','skill','difficulty','prompt','options')}
-_SESSION_START_LOCKS = {}
-_SESSION_START_LOCKS_GUARD = threading.Lock()
+_SESSION_START_STRIPES = tuple(threading.Lock() for _ in range(128))
 
 def _session_start_lock(user_id: str, mode: str, target_skill: str | None):
-    key=(user_id,mode,target_skill or '')
-    with _SESSION_START_LOCKS_GUARD:
-        lock=_SESSION_START_LOCKS.get(key)
-        if lock is None:
-            lock=threading.Lock(); _SESSION_START_LOCKS[key]=lock
-        return lock
+    digest = hashlib.blake2b(f"{user_id}|{mode}|{target_skill or ''}".encode('utf-8'), digest_size=2).digest()
+    return _SESSION_START_STRIPES[int.from_bytes(digest, 'big') & 127]
 
 def _open_session(user_id: str, mode: str, target_skill: str | None):
     return db.find_open_session(user_id,mode,target_skill)
@@ -959,8 +1068,7 @@ def create_session(user_id,mode,target_skill,queue):
 # AI-generated course checks are prepared ahead of time so the learner never waits on a
 # synchronous model request after pressing Start Check. The in-memory job registry only tracks
 # transient preparation state; the generated questions themselves are persisted in SQLite.
-_ASSESSMENT_PREP_JOBS: dict[tuple[str,str], dict] = {}
-_ASSESSMENT_PREP_GUARD = threading.Lock()
+_ASSESSMENT_JOBS = _PrepJobRegistry({'ready': False, 'status': 'queued', 'stage': 'Queued', 'progress': 5, 'generated': 0, 'route': None, 'source': 'ai'})
 ASSESSMENT_QUESTION_COUNT = max(4, min(8, int(os.getenv('PATHFINDER_ASSESSMENT_QUESTIONS','6'))))
 
 
@@ -969,7 +1077,7 @@ def _ai_question_ids(user_id,skill,count=ASSESSMENT_QUESTION_COUNT,preferred_pro
     if not meta:return []
     try:
         qs=ai.generate_questions(skill,meta['description'],spec['goal_title'],count,preferred_provider,preferred_model)
-        st=ai.status();route=st.get('last_route') or {};provider=route.get('provider') or st.get('provider') or 'ai'
+        route=ai.last_route();st=ai.status();provider=route.get('provider') or st.get('provider') or 'ai'
         ids=db.save_generated_questions(user_id,skill,qs,provider)
         db.add_ai_event(user_id,'assessment_generation',provider,f"{skill}: {len(ids)} questions via {route.get('model') or st.get('model') or 'auto'}")
         return ids
@@ -985,8 +1093,7 @@ def _assessment_cached_ids(user_id: str, skill: str, limit: int=ASSESSMENT_QUEST
 
 
 def _prep_snapshot(user_id: str, skill: str) -> dict:
-    with _ASSESSMENT_PREP_GUARD:
-        job=dict(_ASSESSMENT_PREP_JOBS.get((user_id,skill),{}))
+    job=_ASSESSMENT_JOBS.get((user_id,skill))
     if job and job.get('status') in {'queued','generating','validating','ready','error'}:
         return job
     generated=db.list_generated_questions(user_id,skill)
@@ -998,11 +1105,7 @@ def _prep_snapshot(user_id: str, skill: str) -> dict:
 
 
 def _set_prep(user_id: str, skill: str, **updates):
-    key=(user_id,skill)
-    with _ASSESSMENT_PREP_GUARD:
-        cur=_ASSESSMENT_PREP_JOBS.setdefault(key,{'ready':False,'status':'queued','stage':'Queued','progress':5,'generated':0,'route':None,'source':'ai'})
-        cur.update(updates)
-        return dict(cur)
+    return _ASSESSMENT_JOBS.set((user_id,skill), **updates)
 
 
 def _launch_assessment_prep(user_id: str, skill: str, preferred_provider=None, preferred_model=None, force: bool=False) -> dict:
@@ -1011,23 +1114,18 @@ def _launch_assessment_prep(user_id: str, skill: str, preferred_provider=None, p
         return _prep_snapshot(user_id,skill)
     if not ai.status().get('available'):
         return _set_prep(user_id,skill,ready=False,status='error',stage='AI provider required',progress=0,error='No live AI provider is configured. Add a Gemini, Groq, OpenRouter, Ollama, or compatible provider key/model.',generated=len(cached))
-    key=(user_id,skill)
-    with _ASSESSMENT_PREP_GUARD:
-        current=_ASSESSMENT_PREP_JOBS.get(key)
-        if current and current.get('status') in {'queued','generating','validating'}:
-            return dict(current)
-        _ASSESSMENT_PREP_JOBS[key]={'ready':False,'status':'queued','stage':'Choosing the fastest available AI route','progress':8,'generated':len(cached),'route':None,'source':'ai'}
+    claimed, snap = _ASSESSMENT_JOBS.try_claim((user_id,skill),{'ready':False,'status':'queued','stage':'Choosing the fastest available AI route','progress':8,'generated':len(cached),'route':None,'source':'ai'},force=False)
+    if not claimed:
+        return snap
 
     def work():
         try:
             _set_prep(user_id,skill,status='generating',stage='AI is creating personalized scenarios',progress=28)
-            # Keep any valid AI questions from an earlier partial attempt and generate only what
-            # we still need. A retry must judge the COMPLETE AI cache, not just the latest batch.
             existing=_assessment_cached_ids(user_id,skill)
             needed=max(0,ASSESSMENT_QUESTION_COUNT-len(existing))
             if needed:
                 _ai_question_ids(user_id,skill,needed,preferred_provider,preferred_model)
-            route=(ai.status().get('last_route') or {})
+            route=ai.last_route()
             all_ids=_assessment_cached_ids(user_id,skill)
             _set_prep(user_id,skill,status='validating',stage='Validating questions and answer keys',progress=84,route=route,generated=len(all_ids))
             if len(all_ids)<4:
@@ -1040,7 +1138,8 @@ def _launch_assessment_prep(user_id: str, skill: str, preferred_provider=None, p
 
 
 @app.post('/api/ai/generate-assessment')
-def generate_assessment(p:AIQuestionGenerateIn, x_ai_provider: str | None = Header(default=None, alias='X-PathFinder-AI-Provider'), x_ai_model: str | None = Header(default=None, alias='X-PathFinder-AI-Model')):
+def generate_assessment(p:AIQuestionGenerateIn, request:Request, x_ai_provider: str | None = Header(default=None, alias='X-PathFinder-AI-Provider'), x_ai_model: str | None = Header(default=None, alias='X-PathFinder-AI-Model')):
+    authorize_session_owner(request,p.user_id)
     if not db.row_user(p.user_id):raise HTTPException(404,'Profile not found')
     ids=_ai_question_ids(p.user_id,p.skill,p.count,x_ai_provider,x_ai_model)
     if not ids:raise HTTPException(503,'Live AI is unavailable or did not return valid questions.')
@@ -1048,22 +1147,24 @@ def generate_assessment(p:AIQuestionGenerateIn, x_ai_provider: str | None = Head
 
 
 @app.post('/api/assessment/prepare')
-def assessment_prepare(p:SessionStart, x_ai_provider: str | None = Header(default=None, alias='X-PathFinder-AI-Provider'), x_ai_model: str | None = Header(default=None, alias='X-PathFinder-AI-Model')):
+def assessment_prepare(p:SessionStart, request:Request, x_ai_provider: str | None = Header(default=None, alias='X-PathFinder-AI-Provider'), x_ai_model: str | None = Header(default=None, alias='X-PathFinder-AI-Model')):
+    authorize_session_owner(request,p.user_id)
     if not db.row_user(p.user_id):raise HTTPException(404,'Profile not found')
     spec=get_learning_spec(p.user_id)
     if not p.skill or p.skill not in spec['skills']:raise HTTPException(400,'Choose a valid skill')
-    # Returns immediately. Generation continues in a background worker and is polled by the UI.
     return _launch_assessment_prep(p.user_id,p.skill,x_ai_provider,x_ai_model)
 
 
 @app.get('/api/assessment/prepare/status')
-def assessment_prepare_status(user_id: str, skill: str):
+def assessment_prepare_status(user_id: str, skill: str, request:Request):
+    authorize_session_owner(request,user_id)
     if not db.row_user(user_id):raise HTTPException(404,'Profile not found')
     return _prep_snapshot(user_id,skill)
 
 
 @app.post('/api/diagnostic/start')
-def diagnostic_start(p:SessionStart, x_ai_provider: str | None = Header(default=None, alias='X-PathFinder-AI-Provider'), x_ai_model: str | None = Header(default=None, alias='X-PathFinder-AI-Model')):
+def diagnostic_start(p:SessionStart, request:Request, x_ai_provider: str | None = Header(default=None, alias='X-PathFinder-AI-Provider'), x_ai_model: str | None = Header(default=None, alias='X-PathFinder-AI-Model')):
+    authorize_session_owner(request,p.user_id)
     if not db.row_user(p.user_id):raise HTTPException(404,'Profile not found')
     lock=_session_start_lock(p.user_id,'diagnostic',None)
     with lock:
@@ -1087,7 +1188,8 @@ def diagnostic_start(p:SessionStart, x_ai_provider: str | None = Header(default=
 
 
 @app.post('/api/assessment/start')
-def assessment_start(p:SessionStart, x_ai_provider: str | None = Header(default=None, alias='X-PathFinder-AI-Provider'), x_ai_model: str | None = Header(default=None, alias='X-PathFinder-AI-Model')):
+def assessment_start(p:SessionStart, request:Request, x_ai_provider: str | None = Header(default=None, alias='X-PathFinder-AI-Provider'), x_ai_model: str | None = Header(default=None, alias='X-PathFinder-AI-Model')):
+    authorize_session_owner(request,p.user_id)
     if not db.row_user(p.user_id):raise HTTPException(404,'Profile not found')
     spec=get_learning_spec(p.user_id)
     if not p.skill or p.skill not in spec['skills']:raise HTTPException(400,'Choose a valid skill')
@@ -1122,6 +1224,7 @@ def session_answer(session_id:str,a:AnswerIn,request:Request):
     s=db.get_assessment_session(session_id)
     if not s:raise HTTPException(404,'Session not found')
     authorize_session_owner(request,s['user_id'])
+    if s.get('finished'):raise HTTPException(400,'Session complete')
     queue=s.get('queue') or [];pos=int(s.get('position') or 0)
     if pos>=len(queue):raise HTTPException(400,'Session complete')
     q=resolve_question(s['user_id'],queue[pos])
@@ -1154,7 +1257,8 @@ def assessments(user_id:str):
     return {'skills':skills,'history':history,'ai':ai.status()}
 
 @app.post('/api/mentor')
-def mentor(p:MentorIn, x_ai_provider: str | None = Header(default=None, alias='X-PathFinder-AI-Provider'), x_ai_model: str | None = Header(default=None, alias='X-PathFinder-AI-Model')):
+def mentor(p:MentorIn, request:Request, x_ai_provider: str | None = Header(default=None, alias='X-PathFinder-AI-Provider'), x_ai_model: str | None = Header(default=None, alias='X-PathFinder-AI-Model')):
+    authorize_session_owner(request,p.user_id)
     ctx=mentor_context(p.user_id)
     if not ctx:raise HTTPException(404,'Profile not found')
     if detect_prompt_injection(p.message):
